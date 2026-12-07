@@ -1,0 +1,21 @@
+{
+  "name": "trp2-w1-routed-harness",
+  // Python 3.12 base image (Harbor 0.28.0 requires Python >=3.12).
+  "image": "mcr.microsoft.com/devcontainers/python:1-3.12-bookworm",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {},
+    "ghcr.io/devcontainers/features/node:1": { "version": "lts" }
+  },
+  // uv is installed (pinned) by scripts/setup.sh, which also installs the pinned Harbor.
+  "hostRequirements": {
+    "cpus": 4,
+    "memory": "16gb"
+  },
+  "postCreateCommand": "bash scripts/setup.sh",
+  // Recommended Codespaces secret. Its value is injected as an env var; never written to disk by this repo.
+  "secrets": {
+    "GEMINI_API_KEY": {
+      "description": "Google AI Studio API key used by scripts/smoke.sh for the Pi agent (Gemini Flash-Lite)."
+    }
+  }
+}

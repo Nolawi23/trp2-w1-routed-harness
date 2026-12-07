@@ -1,0 +1,17 @@
+# secrets
+.env
+.env.*
+*.key
+*.pem
+
+# raw job output (Harbor jobs dirs)
+runs/
+jobs/
+
+# local read-only Harbor install used to read source on the Mac
+.venv*/
+__pycache__/
+*.pyc
+
+# OS / editor
+.DS_Store
