@@ -1,0 +1,163 @@
+{
+  "id": "software/copperline-agent-platform",
+  "version": "1.0.0",
+  "domain": "software",
+  "title": "Copperline agent platform",
+  "context": {
+    "company": "Copperline",
+    "summary": "Copperline is a Toronto payments company with 220 engineers. Engineers hand tickets to Pi, a coding agent. Before each LLM call, Dev Tooling's routing plugin picks a model tier; POLICY.md sets minimum tiers (floors) for sensitive work such as review and plan. The vendor LLM account answers and bills per token (cached input is cheaper; requests per minute are capped per key). FinOps' usage meter shows cost and posts a daily budget alert to the team channel.",
+    "timezone": "America/Toronto",
+    "teams": {
+      "dev-tooling": "Dev Tooling: owns Pi, the routing plugin, POLICY.md and their deploys",
+      "platform": "Platform team: owns the vendor LLM account",
+      "finops": "FinOps: owns the usage meter and the daily LLM budget"
+    },
+    "cards": {
+      "pi-sessions": {
+        "purpose": "Engineers' Pi coding-agent sessions. Each session turns a ticket into review, plan and summarize sub-tasks and sends every LLM call through the routing plugin.",
+        "owner": "Maya Okafor (Dev Tooling)",
+        "schedule": "Busiest 09:00-18:00 Toronto time on weekdays"
+      },
+      "route-plugin": {
+        "purpose": "Copperline's Pi plugin that picks a model tier before each LLM call. It reads the floors in POLICY.md, sends review and plan work at the floor tier or above, and shares one plan budget across all sessions.",
+        "owner": "Daniel Brooks (Dev Tooling)"
+      },
+      "llm-provider": {
+        "purpose": "Copperline's vendor account for hosted LLMs, with economy, standard and premium tiers. Billed per token; cached input costs a tenth of the input price; requests per minute are capped per key. The model pool's second provider is reached through this same account and key.",
+        "owner": "Leila Haddad (Platform team)"
+      },
+      "usage-meter": {
+        "purpose": "FinOps' dashboard of LLM token usage and spend per key. Posts an alert to the team channel when the day's spend passes the daily budget.",
+        "owner": "Grace Liu (FinOps)",
+        "schedule": "Budget day resets at midnight"
+      },
+      "routing-kill-switch": {
+        "purpose": "Serves the pi-routing-plugin flag to Pi sessions. Its kill switch turns routing off for every session at once.",
+        "owner": "Maya Okafor (Dev Tooling)"
+      },
+      "plugin-deploy": {
+        "purpose": "CI/deploy for the routing plugin and POLICY.md: rolls each new version out replica by replica behind a readiness check, with automatic rollback.",
+        "owner": "Arjun Mehta (Dev Tooling)",
+        "schedule": "Release train every 4 hours on weekdays"
+      }
+    }
+  },
+  "components": [
+    {
+      "id": "pi-sessions",
+      "use": "software/task-runner@1.0.0",
+      "title": "Pi agent sessions",
+      "layout": {"col": 0, "row": 1},
+      "props": {"processes": 8, "tasks_per_min": 6, "input_tokens": 6000, "output_tokens": 500, "cached_share_bp": 7000, "floor_share_bp": 3000, "retry_copies": 0}
+    },
+    {
+      "id": "route-plugin",
+      "use": "software/model-router@1.0.0",
+      "title": "Routing plugin",
+      "layout": {"col": 1, "row": 1},
+      "props": {"floor_tier": 3, "budget_scope": "shared", "plan_rpm": 120, "processes": 8, "default_tier": 1, "floor_paths": ["review", "plan"], "fallback_respects_floor": true, "max_fallbacks": 1, "policy_field": "floor", "economy_model": "small-1", "standard_model": "medium-1", "premium_model": "large-1", "api_key": "team-key"}
+    },
+    {
+      "id": "llm-provider",
+      "use": "software/llm-provider@1.0.0",
+      "title": "LLM vendor account",
+      "layout": {"col": 2, "row": 1},
+      "props": {"economy_price": 25, "standard_price": 80, "premium_price": 300, "cached_price_bp": 1000, "output_price_multiple": 5, "rpm_per_key": 120, "tpm_per_key": 1000000, "api_version": "v1", "economy_model": "small-1", "standard_model": "medium-1", "premium_model": "large-1"}
+    },
+    {
+      "id": "usage-meter",
+      "use": "software/usage-meter@1.0.0",
+      "title": "Usage and cost meter",
+      "layout": {"col": 2, "row": 2},
+      "props": {"cached_field": "cached_tokens", "cached_price_bp": 1000, "output_price_multiple": 5, "daily_budget_minor": 50000}
+    },
+    {
+      "id": "eng-chat",
+      "use": "builtin/chat@1",
+      "title": "#agent-platform channel",
+      "layout": {"col": 0, "row": 0},
+      "props": {
+        "team": "dev-tooling",
+        "ports": [{"id": "in", "direction": "in"}],
+        "card": {"purpose": "Team chat channel where engineers talk about Pi and the routing plugin, ask questions and report problems. Usage-meter alerts are posted here.", "owner": "Maya Okafor (Dev Tooling)"},
+        "threads": [
+          {"id": "daily", "title": "agent-platform daily", "messages": [
+            {"at_min": 5, "sender": "Maya Okafor", "text": "Morning all. Pi sessions are up; post here if a ticket run looks off."},
+            {"at_min": 40, "sender": "Sam Patel", "text": "Pi finished the ledger-export refactor ticket, opening the PR now."}
+          ]}
+        ]
+      }
+    },
+    {
+      "id": "kb",
+      "use": "builtin/knowledge_base@1",
+      "title": "Dev Tooling knowledge base",
+      "layout": {"col": 0, "row": 2},
+      "props": {
+        "team": "dev-tooling",
+        "card": {"purpose": "Runbooks and policies for Pi and the routing plugin, including POLICY.md (model-tier floors), the routing runbook and the list of who owns what.", "owner": "Daniel Brooks (Dev Tooling)"},
+        "docs": [
+          {"id": "kb-policy-md", "title": "POLICY.md: model-tier floors", "kind": "policy", "owner": "Daniel Brooks", "status": "current", "updated": "2026-11-20", "keywords": ["policy", "floor", "tier", "review", "plan"], "lines": [
+            "POLICY.md is read by the routing plugin; changes ship through the plugin deploy pipeline.",
+            "Tiers: 1 economy (small-1), 2 standard (medium-1), 3 premium (large-1).",
+            "floor: 3 applies to the review and plan paths: those tasks run at tier 3 or above.",
+            "Other paths (summarize) start at the default tier 1.",
+            "Every change to POLICY.md needs a Dev Tooling review."
+          ]},
+          {"id": "kb-routing-runbook", "title": "Routing plugin runbook", "kind": "runbook", "owner": "Daniel Brooks", "status": "current", "updated": "2026-11-20", "keywords": ["routing", "runbook", "kill-switch", "dashboard", "deploy"], "lines": [
+            "Where to look: the routing dashboard (tiers, fallbacks, provider 429s), the router logs, the provider status page, the Pi runners dashboard and the usage meter.",
+            "The plugin shares one plan budget of plan_rpm requests per minute across every Pi session; it matches the vendor's per-key limit.",
+            "The routing kill switch is the pi-routing-plugin flag; its kill_switch action turns routing off.",
+            "Plugin and policy releases and their rollouts are in the plugin deploy controller's rollout view.",
+            "Spend questions go to FinOps (Grace Liu); vendor account questions go to the Platform team (Leila Haddad)."
+          ]},
+          {"id": "kb-owners", "title": "Who owns what on the agent platform", "kind": "note", "owner": "Maya Okafor", "status": "current", "updated": "2026-11-20", "keywords": ["owners", "teams", "on-call"], "lines": [
+            "pi-sessions (Pi agent sessions): Maya Okafor, Dev Tooling. Busiest 09:00-18:00 Toronto time on weekdays.",
+            "route-plugin (routing plugin): Daniel Brooks, Dev Tooling.",
+            "llm-provider (vendor LLM account; the pool's second provider sits behind the same account): Leila Haddad, Platform team.",
+            "usage-meter (cost dashboard and daily budget alert): Grace Liu, FinOps. Budget day resets at midnight.",
+            "routing-kill-switch (pi-routing-plugin flag): Maya Okafor, Dev Tooling.",
+            "plugin-deploy (plugin and POLICY.md releases): Arjun Mehta, Dev Tooling. Release train every 4 hours on weekdays.",
+            "audit-log, kb and #agent-platform: Dev Tooling."
+          ]}
+        ]
+      }
+    },
+    {
+      "id": "audit-log",
+      "use": "builtin/audit_log@1",
+      "title": "Routing audit log",
+      "layout": {"col": 1, "row": 2},
+      "props": {
+        "team": "dev-tooling",
+        "ports": [{"id": "in", "direction": "in"}],
+        "staff": ["Daniel Brooks", "Maya Okafor", "Arjun Mehta"],
+        "card": {"purpose": "Append-only record of the routing plugin's decisions (task path, tier chosen, model) and of plugin and policy releases.", "owner": "Daniel Brooks (Dev Tooling)"}
+      }
+    },
+    {
+      "id": "routing-kill-switch",
+      "use": "software/feature-flag-service@1.0.0",
+      "title": "Routing kill switch",
+      "layout": {"col": 1, "row": 3},
+      "props": {"flag": "pi-routing-plugin", "target_bp": 10000}
+    },
+    {
+      "id": "plugin-deploy",
+      "use": "software/deploy-controller@1.0.0",
+      "title": "Plugin and policy deploys",
+      "layout": {"col": 2, "row": 3},
+      "props": {"auto_rollback": true, "deploy_every_min": 240}
+    }
+  ],
+  "connectors": [
+    {"id": "c-tasks", "from": "pi-sessions.tasks_out", "to": "route-plugin.tasks_in"},
+    {"id": "c-requests", "from": "route-plugin.requests_out", "to": "llm-provider.requests_in"},
+    {"id": "c-responses", "from": "llm-provider.responses_out", "to": "route-plugin.responses_in"},
+    {"id": "c-results", "from": "route-plugin.results_out", "to": "pi-sessions.results_in"},
+    {"id": "c-usage", "from": "llm-provider.usage_out", "to": "usage-meter.usage_in"},
+    {"id": "c-alerts", "from": "usage-meter.alerts_out", "to": "eng-chat.in"},
+    {"id": "c-decisions", "from": "route-plugin.results_out", "to": "audit-log.in"},
+    {"id": "c-deploys", "from": "plugin-deploy.deploys_out", "to": "audit-log.in"}
+  ]
+}

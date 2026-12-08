@@ -15,3 +15,7 @@ __pycache__/
 
 # OS / editor
 .DS_Store
+
+# Sim Hours interim: downloaded authoring skills and the local upload zip (not committed)
+interim/skills/
+interim/upload/
