@@ -3,7 +3,8 @@
 Sim Hours project "Week 1 Interim: A World Where Routing Fails" (due Wed 9 Dec 2026, 23:00 EAT).
 Written 2026-12-08 from the swan MCP server (`/api/mcp/author`). The world is
 `interim/world/world.validated.json`, also as `interim/world/package/world.yaml` (same document) for the
-project's zip upload: **it is not saved in Sim Hours yet** (see "Status").
+project's zip upload: **saved in Sim Hours on 2026-12-09**, world hash
+`sha256:9a7605e6b2fd529eae1f307ac32d57d17ad845f8ea9b400a94c0c7d111d18dc3` (see "Status" and `interim/ADMISSION.md`).
 
 ## 1. What I read, and what I could not
 
@@ -85,6 +86,11 @@ ok, 0 rate-limited, 0 provider 429s, 0 below floor, 0 fallbacks; review/plan ans
 
 ## 7. Status
 
+- **Saved, 2026-12-09:** the world is saved on the engine as the project world (`world_save_draft`, one call),
+  id `software/<handle>-copperline-agent-platform`, hash
+  `sha256:9a7605e6b2fd529eae1f307ac32d57d17ad845f8ea9b400a94c0c7d111d18dc3`. Scenario saves, checks and
+  admissions are recorded in `interim/ADMISSION.md`. The notes below are from 2026-12-08 and are
+  superseded; they are kept for the record.
 - `world_validate` (draft: true and draft: false): **ok, 0 issues, storable**. World hash
   `sha256:33ab34f8e54de8f159ec0595e3189830e4ab2acd8b4d97aaffd19daeac546d51`. 6 composed + 3 units.
 - `world_save_draft` over MCP: refused `content_forbidden` 4 times, 0 versions saved. The lead tutor
