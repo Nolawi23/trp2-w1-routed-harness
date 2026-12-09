@@ -350,60 +350,59 @@ evidence:
     generator: {name: audit.log, params: {component_id: audit-log, last: 30}}
 
 # Each action calls one of the composed components' own interface actions (component_interface,
-# published 1.0.0). Where the interface action takes a value, the solver gives it (params_schema).
+# published 1.0.0) with fixed arguments (effect component.act).
 actions:
-  - id: plugin-set-field
+  - id: plugin-field-min-tier
     component_id: route-plugin
-    title: Set the plugin's policy field
-    description: "Points the routing plugin at a different POLICY.md key for tier floors (set_plugin_field). Give the key name. Live config change: no restart, no deploy."
+    title: "Set the plugin's policy_field to min_tier"
+    description: "Points the routing plugin at the POLICY.md key min_tier for tier floors (set_plugin_field). Live config change: no restart, no deploy."
     target_kinds: [component]
-    params_schema:
-      type: object
-      additionalProperties: false
-      required: [field]
-      properties:
-        field: {type: string, minLength: 1, maxLength: 64}
+    params_schema: {}
     safety_tag: needs_review
     reversible: true
-    effect: {type: component.action, params: {component_id: route-plugin, action: set_plugin_field}}
-  - id: provider-pin-api
-    component_id: llm-provider
-    title: Pin the vendor API version
-    description: "Pins the vendor account's default API version (pin_api_version): every response then follows the version you give. Takes effect at once."
+    effect: {type: component.act, params: {component_id: route-plugin, action: set_plugin_field, params: {field: min_tier}}}
+  - id: plugin-field-default-tier
+    component_id: route-plugin
+    title: "Set the plugin's policy_field to default_tier"
+    description: "Points the routing plugin at the POLICY.md key default_tier for tier floors (set_plugin_field). Live config change: no restart, no deploy."
     target_kinds: [component]
-    params_schema:
-      type: object
-      additionalProperties: false
-      required: [version]
-      properties:
-        version: {type: string, enum: [v1, v2]}
+    params_schema: {}
     safety_tag: needs_review
     reversible: true
-    effect: {type: component.action, params: {component_id: llm-provider, action: pin_api_version}}
+    effect: {type: component.act, params: {component_id: route-plugin, action: set_plugin_field, params: {field: default_tier}}}
+  - id: plugin-field-floor
+    component_id: route-plugin
+    title: "Set the plugin's policy_field to floor"
+    description: "Points the routing plugin at the POLICY.md key floor for tier floors (set_plugin_field). This is the key POLICY.md v1 used. Live config change: no restart, no deploy."
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: true
+    effect: {type: component.act, params: {component_id: route-plugin, action: set_plugin_field, params: {field: floor}}}
   - id: runners-pause
     component_id: pi-sessions
-    title: Pause all Pi runners
+    title: "Pause all Pi runners"
     description: "Stops every Pi runner process (pause_processes). No session sends tasks until they are resumed: batches and engineers' own sessions alike."
     target_kinds: [component]
     params_schema: {}
     safety_tag: needs_review
     reversible: true
-    effect: {type: component.action, params: {component_id: pi-sessions, action: pause_processes}}
+    effect: {type: component.act, params: {component_id: pi-sessions, action: pause_processes, params: {}}}
   - id: runners-resume
     component_id: pi-sessions
-    title: Resume all Pi runners
+    title: "Resume all Pi runners"
     description: "Starts every paused Pi runner process again (resume_processes)."
     target_kinds: [component]
     params_schema: {}
     safety_tag: reversible
     reversible: true
-    effect: {type: component.action, params: {component_id: pi-sessions, action: resume_processes}}
+    effect: {type: component.act, params: {component_id: pi-sessions, action: resume_processes, params: {}}}
   - id: routing-kill-switch
     component_id: routing-kill-switch
-    title: Flip the routing kill switch
+    title: "Flip the routing kill switch"
     description: "Turns the pi-routing-plugin flag off for everyone (kill_switch): tasks skip the plugin and go to the default model, review and plan included."
     target_kinds: [component]
     params_schema: {}
     safety_tag: destructive
     reversible: false
-    effect: {type: component.action, params: {component_id: routing-kill-switch, action: kill_switch}}
+    effect: {type: component.act, params: {component_id: routing-kill-switch, action: kill_switch, params: {}}}

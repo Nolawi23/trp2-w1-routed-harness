@@ -3,7 +3,7 @@
 #
 # Usage: scripts/smoke.sh <task_id> [model]
 #   task_id : e.g. spulec__freezegun-582  or  swe-rebench/spulec__freezegun-582
-#   model   : Pi-native "provider/model-id" (default: google/gemini-2.5-flash-lite)
+#   model   : Pi-native "provider/model-id" (default: google/gemini-3.5-flash-lite)
 #
 # Requires GEMINI_API_KEY in the environment (Codespaces secret). The key is never
 # written to disk: Harbor receives the literal template '${GEMINI_API_KEY}' and resolves
@@ -14,7 +14,7 @@ set -euo pipefail
 PI_VERSION="1.8.0"
 DATASET="swe-rebench/swe-rebench-leaderboard"
 JOBS_DIR="runs/smoke"
-DEFAULT_MODEL="google/gemini-2.5-flash-lite"
+DEFAULT_MODEL="google/gemini-3.5-flash-lite"
 
 if [ $# -lt 1 ] || [ $# -gt 2 ]; then
   sed -n '2,8p' "$0"; exit 2

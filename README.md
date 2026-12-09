@@ -12,7 +12,7 @@ All Docker, Harbor, and Pi runs happen in a **GitHub Codespace** (x86_64 Linux).
 | Pi (`@earendil-works/pi-coding-agent`) | `1.8.0` | `scripts/smoke.sh` (`--ak version=1.8.0` → `npm install -g …@1.8.0` in the task container) |
 | uv | `0.13.13` | `scripts/setup.sh` |
 | Python | 3.12 | `.devcontainer/devcontainer.json` base image |
-| Default model | `google/gemini-2.5-flash-lite` | `scripts/smoke.sh` |
+| Default model | `google/gemini-3.5-flash-lite` | `scripts/smoke.sh` |
 
 ## Setup (Codespace)
 
@@ -29,6 +29,8 @@ scripts/smoke.sh <task_id> [model]
 scripts/smoke.sh macbre__sql-metadata-553
 ```
 This runs the **oracle** agent, then the **pi** agent (Pi 1.8.0), on one task of `swe-rebench/swe-rebench-leaderboard` with concurrency 1. Output goes to `runs/smoke/<timestamp>__<agent>__<task>/`. Candidate tasks are listed in [notes/smoke-candidates.md](notes/smoke-candidates.md).
+
+The default is `google/gemini-3.5-flash-lite`: in the first Codespace smoke run (2026-12-09) the oracle scored 1.0, but Google answered 404 for `gemini-2.5-flash-lite` ("no longer available to new users"), and Harbor still reported 0 exceptions and reward 0. A reward of 0 can therefore hide a provider error: read the trial's `agent/pi.txt` too.
 
 The model must be a Pi-native `provider/model-id`. The script passes Harbor's `--sm` so the string reaches Pi unchanged. Without it, Harbor rewrites `google/…` to provider `gemini`, which Pi rejects. See [notes/harbor-findings.md](notes/harbor-findings.md).
 

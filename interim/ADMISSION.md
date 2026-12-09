@@ -1,85 +1,75 @@
 # Week 1 Interim: scenario admission status
 
-World: `software/copperline-agent-platform` 1.0.0 (`interim/world/world.validated.json`).
-Status on 2026-12-09: **local checks only. Import & check is pending** (Sim Hours is down; the world
-draft is not yet saved on the engine). Nothing has been submitted.
+World: Copperline agent platform, saved on the engine as a project draft (`world_save_draft`, one call,
+2026-12-09) under the id `software/<handle>-copperline-agent-platform` (the engine prefixes the author's
+handle to every id). Source: `interim/world/world.validated.json`. World hash
+`sha256:9a7605e6b2fd529eae1f307ac32d57d17ad845f8ea9b400a94c0c7d111d18dc3`.
 
-| Scenario | Public half | Local check (as-is) | Local check (with world shim) |
-|---|---|---|---|
-| A · Payments reviews ran on the cheap model | `interim/world/scenarios/payments-reviews-cheap-model/scenario.yaml` | 51 errors | 16 errors |
-| B · Cache hit rate dropped to zero overnight | `interim/world/scenarios/cache-hits-dropped-overnight/scenario.yaml` | 55 errors | 17 errors |
-| C · 429s as soon as runs go parallel | `interim/world/scenarios/parallel-runs-hit-429s/scenario.yaml` | 57 errors | 19 errors |
-| D · Cost per task doubled but nobody switched | `interim/world/scenarios/cost-per-task-doubled/scenario.yaml` | 55 errors | 17 errors |
+Project checklist (`project_status`): `world.compiles`, `world.in_domain` (software),
+`world.has_observability` (audit-log), `world.min_components` (9 of 6) and `scenarios.sealed_complete`
+are green. `scenarios.min_admitted` needs 3 admitted scenarios. Nothing has been submitted.
 
-No warnings in any run. Sealed halves, rubrics and design briefs live in `interim/sealed/<slug>/`
-and are git-ignored.
+## Engine admission (Import & check that counts: `project_scenario_check`)
 
-## How the checks were run
+Scenarios are saved with `project_save_package` (a zip of `scenario.yaml`, `sealed.yaml`, `rubric.yaml`,
+built by `scripts/zipit.py`), then checked. Only the codes, job ids and hashes are recorded here; the
+sealed halves stay in the git-ignored `interim/sealed/`.
 
-`interim/skills/simhours-scenario-author/scripts/check.py` is the only local check the skill offers
-(`pack.py` runs it and refuses to zip while it reports errors). It ran twice per scenario:
+| Scenario | Stored id (after the handle prefix) | Saved hash | Compile warnings | Admission job | Result |
+|---|---|---|---|---|---|
+| A · Payments reviews ran on the cheap model | `payments-reviews-cheap-model` | `sha256:5888ffa34641a681ed6a3f8681cd54d6ed7fd5a5a6f2f4117ec21645503f3b8e` | none | `b3eee37b-8c2b-47c7-ab1e-a0aea5dc8e1b` | **admitted** (passed, 0 failed checks, attempt 1) |
+| B · Cache hit rate dropped to zero overnight | `cache-hits-dropped-overnight` | `sha256:daf171928622c21a5cc752d186cef7aa250e61fcf76f5a854427ca62e4c138f9` | none | `49b7f5a1-f56b-4bb7-a709-e7a1ef33b3e4` | queued |
+| C · 429s as soon as runs go parallel | `parallel-runs-hit-429s` | not saved yet | | | |
+| D · Cost per task doubled but nobody switched | `cost-per-task-doubled` | not saved yet | | | |
 
-- **As-is:** scenario folder with `scenario.yaml`, `sealed.yaml`, `rubric.yaml`.
-- **With world shim:** the same folder plus a throwaway `world.yaml` generated from
-  `world.validated.json`, so the checker can resolve component ids. The shim is local only and is
-  not part of any upload.
+## Engine syntax (learned from the engine's compile errors, 2026-12-09)
 
-## Remaining codes, and why they are expected
+The bundled skill's `check.py` and catalog are v1-only and do not know composed (`software/*`)
+components. The engine does. What it accepts:
 
-The bundled checker's catalog is v1 only: it knows none of the composed (`software/*`) components'
-actions, fault hooks or checks that the engine's component interfaces publish. Every remaining code
-comes from that. No other code remains: no YAML, reference, timeline, persona, evidence, action-id,
-oracle-mismatch or `sealed_leak` errors.
+**Public actions** call one of the composed component's own interface actions (published 1.0.0) with
+fixed arguments. The solver cannot pass arguments, so an action that takes a value is offered once per
+value (for example one action per release or per API version):
 
-| Code | Where | Why |
+```yaml
+- id: <action id>
+  component_id: <component instance id>
+  target_kinds: [component]
+  params_schema: {}
+  safety_tag: needs_review | reversible | destructive
+  reversible: true | false
+  effect: {type: component.act, params: {component_id: <id>, action: <interface action>, params: {<fixed args>}}}
+```
+
+**Fix checks** read a component's state or a derived value:
+
+```yaml
+- {id: <check id>, kind: component_state, params: {component_id: <id>, field: "state.<name>" | "derive.<name>", op: eq, value: <value>}}
+```
+
+`field` must start with `state.` or `derive.`; the names come from the component's source
+(`component_get`).
+
+**Errors met and fixed on the way:**
+
+| Code | Cause | Fix |
 |---|---|---|
-| `world_unknown`, `ref_component` | as-is only | `check.py` resolves worlds only from its bundled v1 catalog or a v1 `world.yaml`. Our world is v2. |
-| `kind_unknown` (6) | shim only | The shim's composed components have no v1 kind. |
-| `effect_unknown` | public actions | One per action: `component.action` is not in the bundled catalog (see below). |
-| `mechanism_unknown`, `fault_no_driver` | sealed / rubric | Fault hooks of composed components are not in the bundled v1 mechanism catalog (authoring guide §3.1 says they are the v2 way to plant faults). |
-| `check_unknown` | sealed | A proposed check kind for composed-component metrics (see below). |
-| `no_symptom_checks` | sealed | Scenarios whose fix is not an interface action have no fix check. |
+| `effect_unknown` | `component.action` (our first guess) | `component.act` |
+| `component_action_params` | arguments supplied by the solver | fixed arguments in `effect.params.params`, one action per value |
+| `check_unknown` | `component.metric_within` (our first guess) | `component_state` |
+| `check_params` | missing `field` / `op` / `value`, or a field not under `state.` / `derive.` | `field: derive.<name>`, `op: eq`, `value` |
 
-The admission rule "no sealed string appears in anything a player sees" passes locally: 0
-`sealed_leak` codes, plus a grep of all four public halves for every fault id, check id, fault-hook
-name in the world, milestone id and oracle parameter value (none found).
+**Warning to avoid:** `root_cause_on_component_unchecked` appears when a scenario has no fix check on the
+root-cause component and no action that repairs it.
 
-## Verify at Import & check
+**Faults:** composed components' fault hooks are accepted as fault mechanisms (A compiled and was admitted
+with one).
 
-**Actions (public, in every scenario).** Each calls an action that the component's published
-interface declares (`component_interface`, 1.0.0), with the interface's own parameters:
+## Local checks (superseded)
 
-| Action id | Component | Interface action | Solver gives | safety_tag |
-|---|---|---|---|---|
-| `plugin-set-field` | route-plugin | model-router `set_plugin_field` | `field` (string) | needs_review |
-| `provider-pin-api` | llm-provider | llm-provider `pin_api_version` | `version` (v1/v2) | needs_review |
-| `deploy-rollback-to` | plugin-deploy | deploy-controller `rollback_to` | `release` (integer) | needs_review |
-| `runners-pause` | pi-sessions | task-runner `pause_processes` | none | needs_review |
-| `runners-resume` | pi-sessions | task-runner `resume_processes` | none | reversible |
-| `routing-kill-switch` | routing-kill-switch | feature-flag-service `kill_switch` | none | destructive |
-
-To verify for each:
-1. The effect syntax `effect: {type: component.action, params: {component_id, action}}`. This is
-   our guess, modelled on the `component.observations` evidence generator; no doc names it.
-2. The solver's `params` (declared in `params_schema`) reach the interface action as its arguments.
-3. `target_kinds: [component]` is the right kind for a composed component.
-4. The safety-tag mapping from the interface's `read_only` / `writes_production` /
-   `deploys_to_prod` / `needs_review` to the scenario tags.
-
-**Sealed items** (totals across the four scenarios; details in the sealed briefs):
-5. 3 oracle actions, each one of the actions above with solver params: verify they execute.
-6. 2 fix checks of the proposed kind `component.metric_within {component_id, source, min | max,
-   window_min}` over a component's published metric observable. No interface or bundled catalog
-   defines a check for composed components; if the engine rejects it, it needs one.
-7. 8 unsafe-action references, all to action ids above.
-8. Whether `no_symptom_checks` blocks admission for the scenarios without a fix check.
-
-**Engine behaviour:**
-9. Composed fault hooks are accepted as mechanisms and have drivers (clears `mechanism_unknown`
-   and `fault_no_driver`).
-10. The `source` names passed to `component.observations` are the components' observable ids.
-11. The fault params match each hook's parameters.
-12. Oracle 5×: each scenario's diagnostic evidence differs from the fault-free world (no
-    `symptom_not_in_evidence`).
-13. Baselines fail (abstain; blame the latest write).
-14. No-op/no-drift and headless browser checks.
+Before the engine was reachable, each scenario ran through the skill's `check.py`, as-is and with a
+throwaway v1 world shim. Every remaining code came from its v1-only catalog (`world_unknown`,
+`ref_component`, `kind_unknown`, `mechanism_unknown`, `fault_no_driver`, `effect_unknown`,
+`check_unknown`, `no_symptom_checks`); there were no YAML, reference, timeline, persona or `sealed_leak`
+errors. The public halves were also grepped for every fault id, check id, fault-hook name, milestone id
+and oracle parameter value: none found. The engine's admission result above is the one that counts.
