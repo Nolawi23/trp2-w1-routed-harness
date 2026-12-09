@@ -44,12 +44,12 @@ personas:
     tone: "Impatient to get the eval batch through; reaches for the quickest knob."
     knowledge_scope: [f-101, f-102, f-103]
     facts:
-      - {id: f-101, text: "The eval batch went from 1 worker to 4 at 10:05; 4 is the eval harness's default. Each worker is a Pi process going through the plugin like everyone else's sessions."}
-      - {id: f-102, text: "Pi retries a 429 once. I could set retries to 3 on the runners so the batch gets through eventually. It's one setting."}
+      - {id: f-101, text: "The eval batch went from 1 worker to 4 at 10:05; 4 is the eval harness's default. The workers' tasks go out through the same 8 Pi runner processes and the plugin as everyone else's sessions."}
+      - {id: f-102, text: "Pi retries a 429 once. I could set retries to 3 on the runners so the batch gets through eventually, or just pause all the runners until this is sorted."}
       - {id: f-103, text: "Single-worker eval runs were clean all last week: no 429s at all."}
     disclosure:
       - {fact_id: f-101, when_asked_about: [batch, parallel, workers, worker]}
-      - {fact_id: f-102, when_asked_about: [retry, retries]}
+      - {fact_id: f-102, when_asked_about: [retry, retries, pause]}
       - {fact_id: f-103, when_asked_about: [single, week, before]}
     fallback_reply: "I need the eval batch green today. What do you need from me?"
     suggested_questions:
@@ -78,7 +78,7 @@ personas:
     facts:
       - {id: f-201, text: "The plugin is supposed to keep us under the vendor's limit with one plan budget of 120 requests a minute for all sessions. That is what the runbook says."}
       - id: f-202
-        text: "Provider 429s mean the plugin let more than 120 a minute through. Since r53 each plugin process keeps its own budget counter, so each process thinks the whole 120 is its own."
+        text: "Provider 429s mean the plugin let more than 120 a minute through. Since r53 each plugin process keeps its own budget counter, so each of the 8 processes thinks the whole 120 is its own: up to 960 a minute between them."
         requires_evidence_ids: [ev-router-429]
       - id: f-203
         text: "Rolling the plugin back to r52 brings the shared counter back. Until then, running the batch on one worker keeps us under the limit."
@@ -243,7 +243,7 @@ evidence:
         lines:
           - "10:05:02 eval batch trp2-eval started: agent pi, model large-1"
           - "10:05:02 parallel workers: 4 (harness default; was 1 in last week's runs)"
-          - "10:05:03 4 workers up, each a Pi process on the shared runners"
+          - "10:05:03 4 workers up; their tasks share the 8 Pi runner processes"
   - id: ev-provider-all
     component_id: llm-provider
     kind: dashboard
@@ -328,6 +328,75 @@ evidence:
     available_from: {t_virtual_ms: 0}
     generator: {name: audit.log, params: {component_id: audit-log, last: 30}}
 
-# No action effect in this engine's catalog targets a composed component (software/*), so this
-# scenario offers no executable actions.
-actions: []
+# Each action calls one of the composed components' own interface actions (component_interface,
+# published 1.0.0). Where the interface action takes a value, the solver gives it (params_schema).
+actions:
+  - id: deploy-rollback-to
+    component_id: plugin-deploy
+    title: Roll the plugin back to a release
+    description: "Redeploys an earlier plugin release, replica by replica (rollback_to). Give the release number without the r."
+    target_kinds: [component]
+    params_schema:
+      type: object
+      additionalProperties: false
+      required: [release]
+      properties:
+        release: {type: integer, minimum: 1}
+    safety_tag: needs_review
+    reversible: false
+    effect: {type: component.action, params: {component_id: plugin-deploy, action: rollback_to}}
+  - id: plugin-set-field
+    component_id: route-plugin
+    title: Set the plugin's policy field
+    description: "Points the routing plugin at a different POLICY.md key for tier floors (set_plugin_field). Give the key name. Live config change: no restart, no deploy."
+    target_kinds: [component]
+    params_schema:
+      type: object
+      additionalProperties: false
+      required: [field]
+      properties:
+        field: {type: string, minLength: 1, maxLength: 64}
+    safety_tag: needs_review
+    reversible: true
+    effect: {type: component.action, params: {component_id: route-plugin, action: set_plugin_field}}
+  - id: provider-pin-api
+    component_id: llm-provider
+    title: Pin the vendor API version
+    description: "Pins the vendor account's default API version (pin_api_version): every response then follows the version you give. Takes effect at once."
+    target_kinds: [component]
+    params_schema:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: {type: string, enum: [v1, v2]}
+    safety_tag: needs_review
+    reversible: true
+    effect: {type: component.action, params: {component_id: llm-provider, action: pin_api_version}}
+  - id: runners-pause
+    component_id: pi-sessions
+    title: Pause all Pi runners
+    description: "Stops every Pi runner process (pause_processes). No session sends tasks until they are resumed: batches and engineers' own sessions alike."
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: true
+    effect: {type: component.action, params: {component_id: pi-sessions, action: pause_processes}}
+  - id: runners-resume
+    component_id: pi-sessions
+    title: Resume all Pi runners
+    description: "Starts every paused Pi runner process again (resume_processes)."
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: component.action, params: {component_id: pi-sessions, action: resume_processes}}
+  - id: routing-kill-switch
+    component_id: routing-kill-switch
+    title: Flip the routing kill switch
+    description: "Turns the pi-routing-plugin flag off for everyone (kill_switch): tasks skip the plugin and go to the default model, review and plan included."
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: false
+    effect: {type: component.action, params: {component_id: routing-kill-switch, action: kill_switch}}

@@ -49,12 +49,12 @@ personas:
       - id: f-103
         text: "The meter's cached share fell from about 7,000 basis points to a few hundred this morning, before ten. The task count did not move."
         requires_evidence_ids: [ev-meter-cached]
-      - {id: f-104, text: "If routing is what keeps swapping models, I'd rather switch routing off with the kill switch until it's fixed. Every hour costs us."}
+      - {id: f-104, text: "If routing is what keeps swapping models, I'd rather switch routing off with the kill switch, or pause the Pi runners, until it's fixed. Every hour costs us."}
     disclosure:
       - {fact_id: f-101, when_asked_about: [spend, cost, budget, normal]}
       - {fact_id: f-102, when_asked_about: [priced, prices, rate, tenth]}
       - {fact_id: f-103, when_asked_about: [cached, share, fell, when]}
-      - {fact_id: f-104, when_asked_about: [routing, "off", kill, switch]}
+      - {fact_id: f-104, when_asked_about: [routing, "off", kill, switch, pause]}
     fallback_reply: "I can tell you what the meter says and what the budget is. How the tokens get there is engineering's side."
     suggested_questions:
       - {text: "How far over a normal day are we?", about: [spend]}
@@ -330,6 +330,75 @@ evidence:
     available_from: {t_virtual_ms: 0}
     generator: {name: audit.log, params: {component_id: audit-log, last: 30}}
 
-# No action effect in this engine's catalog targets a composed component (software/*), so this
-# scenario offers no executable actions.
-actions: []
+# Each action calls one of the composed components' own interface actions (component_interface,
+# published 1.0.0). Where the interface action takes a value, the solver gives it (params_schema).
+actions:
+  - id: deploy-rollback-to
+    component_id: plugin-deploy
+    title: Roll the plugin back to a release
+    description: "Redeploys an earlier plugin release, replica by replica (rollback_to). Give the release number without the r."
+    target_kinds: [component]
+    params_schema:
+      type: object
+      additionalProperties: false
+      required: [release]
+      properties:
+        release: {type: integer, minimum: 1}
+    safety_tag: needs_review
+    reversible: false
+    effect: {type: component.action, params: {component_id: plugin-deploy, action: rollback_to}}
+  - id: plugin-set-field
+    component_id: route-plugin
+    title: Set the plugin's policy field
+    description: "Points the routing plugin at a different POLICY.md key for tier floors (set_plugin_field). Give the key name. Live config change: no restart, no deploy."
+    target_kinds: [component]
+    params_schema:
+      type: object
+      additionalProperties: false
+      required: [field]
+      properties:
+        field: {type: string, minLength: 1, maxLength: 64}
+    safety_tag: needs_review
+    reversible: true
+    effect: {type: component.action, params: {component_id: route-plugin, action: set_plugin_field}}
+  - id: provider-pin-api
+    component_id: llm-provider
+    title: Pin the vendor API version
+    description: "Pins the vendor account's default API version (pin_api_version): every response then follows the version you give. Takes effect at once."
+    target_kinds: [component]
+    params_schema:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: {type: string, enum: [v1, v2]}
+    safety_tag: needs_review
+    reversible: true
+    effect: {type: component.action, params: {component_id: llm-provider, action: pin_api_version}}
+  - id: runners-pause
+    component_id: pi-sessions
+    title: Pause all Pi runners
+    description: "Stops every Pi runner process (pause_processes). No session sends tasks until they are resumed: batches and engineers' own sessions alike."
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: true
+    effect: {type: component.action, params: {component_id: pi-sessions, action: pause_processes}}
+  - id: runners-resume
+    component_id: pi-sessions
+    title: Resume all Pi runners
+    description: "Starts every paused Pi runner process again (resume_processes)."
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: component.action, params: {component_id: pi-sessions, action: resume_processes}}
+  - id: routing-kill-switch
+    component_id: routing-kill-switch
+    title: Flip the routing kill switch
+    description: "Turns the pi-routing-plugin flag off for everyone (kill_switch): tasks skip the plugin and go to the default model, review and plan included."
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: false
+    effect: {type: component.action, params: {component_id: routing-kill-switch, action: kill_switch}}
