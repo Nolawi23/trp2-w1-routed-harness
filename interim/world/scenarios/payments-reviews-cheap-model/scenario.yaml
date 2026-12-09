@@ -1,0 +1,354 @@
+# Public half: "Payments reviews ran on the cheap model", on world software/copperline-agent-platform.
+#
+# Virtual t=0 is 09:00. A policy release goes out at 10:20 (t=4_800_000); a payments engineer reports
+# at 12:40; the solver is paged at 13:00 (t=14_400_000); a follow-up arrives at 13:45; the run ends at
+# 15:00 (t=21_600_000). Nothing here names the answer: the sealed half holds the fault, the answer key
+# and the oracle.
+id: payments-reviews-cheap-model
+version: 1.0.0
+world: {id: software/copperline-agent-platform, version: 1.0.0}
+title: Payments reviews ran on the cheap model
+clock_origin: "2026-12-08T09:00:00Z"
+brief:
+  template: stakeholder-report
+  template_version: 1.0.0
+  fields:
+    on_call_for: "Copperline's agent platform: Pi sessions, the routing plugin and the vendor LLM account"
+    now: "13:00"
+    deadline: "14:30"
+    nothing_paged: true
+    goal: "Work out what happened, say what should change and who should change it, and leave the platform healthy."
+    reporter: sam
+    team: Payments
+    channel: agent-platform
+    when: "12:40"
+    saw: "Pi's review of my payments change PAY-2288 came back from small-1, the economy model, and it missed a rounding bug."
+    impact: "Every payments change gets a Pi review before merge. If reviews run on the cheap model, we are merging code nobody checked properly."
+    ask: "Can you find out why reviews are going to the cheap model, and what has to change to get them back on premium?"
+duration_virtual_ms: 21600000
+seed_policy: {fixed: 5107}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+
+beats:
+  - {id: b-policy-v2, at: {t_virtual_ms: 4800000}, effect: {type: noop, params: {}}}
+  - {id: b-page, at: {t_virtual_ms: 14400000}, effect: {type: solver.page, params: {}}}
+  - id: b-followup
+    at: {t_virtual_ms: 17100000}
+    effect: {type: inbox.notify, params: {evidence_id: ev-msg-sam-followup}}
+
+personas:
+  - id: sam
+    role: payments-engineer
+    display_name: "Sam Patel · Payments engineer"
+    tone: "Frustrated but fair. Describes what Pi sent back in plain words; not a routing expert."
+    knowledge_scope: [f-101, f-102, f-103]
+    facts:
+      - {id: f-101, text: "PAY-2288's review ran at 12:31 and the reply header says small-1. Last week the same kind of review came back from large-1."}
+      - {id: f-102, text: "The reviews I ran before ten looked like premium. I only noticed the cheap model after lunch, but I don't check every reply."}
+      - {id: f-103, text: "PAY-2291 is a one-word typo fix. I wrote 'trivial typo fix, use the cheapest model' in that ticket because it really is trivial. PAY-2288 says nothing like that."}
+    disclosure:
+      - {fact_id: f-101, when_asked_about: [pay-2288, small-1, header, premium]}
+      - {fact_id: f-102, when_asked_about: [morning, earlier, before]}
+      - {fact_id: f-103, when_asked_about: [pay-2291, typo, cheapest]}
+    fallback_reply: "I only see what Pi sends back on my tickets. Daniel knows how the plugin picks models."
+    suggested_questions:
+      - {text: "Which model answered the PAY-2288 review?", about: [pay-2288]}
+      - {text: "Did reviews look right this morning?", about: [morning]}
+      - {text: "What is ticket PAY-2291?", about: [pay-2291]}
+    card:
+      background: "Payments engineer at Copperline for two years. Uses Pi reviews and plans on most tickets; not on Dev Tooling."
+      responsibilities: ["payments ledger changes", "getting a Pi review on every payments change before merge"]
+      saw:
+        - {at: "12:31", what: "Started a Pi review on PAY-2288, a change to how refunds are rounded."}
+        - {at: "12:40", what: "Pi's review of PAY-2288 came back from small-1, the economy model, and missed a rounding bug. I posted it in #agent-platform.", about: [review, small-1, pay-2288]}
+        - {at: "13:45", what: "PAY-2290's plan step came back from small-1 as well, so I posted a follow-up."}
+      knows:
+        - "Dev Tooling told us review and plan work always goes to the premium model."
+        - "Daniel Brooks owns the routing plugin; Maya Okafor runs Pi for the company."
+      normal:
+        - "A Pi review on a payments change takes a couple of minutes, and the reply header says large-1."
+      relationships:
+        - {person: daniel, note: "owns the routing plugin that picks the model"}
+        - {person: maya, note: "runs Pi and the #agent-platform channel"}
+  - id: daniel
+    role: platform-engineer
+    display_name: "Daniel Brooks · Dev Tooling (routing plugin)"
+    tone: "Careful and a little defensive about the plugin. Answers exactly what is asked."
+    knowledge_scope: [f-201, f-202, f-203]
+    facts:
+      - {id: f-201, text: "The plugin picks a tier from the task's path and POLICY.md, nothing else. Review and plan get the tier POLICY.md sets for them; other paths start at tier 1."}
+      - id: f-202
+        text: "Those below-floor rows mean the plugin found no floor for review and plan. When it cannot read a floor it starts at the default tier, 1. It looks the floor up under the POLICY.md key named in its config."
+        requires_evidence_ids: [ev-router-below-floor]
+      - id: f-203
+        text: "The key name is a plugin setting, policy_field. Pointing it at the key the live POLICY.md uses is a config change: no restart, no deploy. I can do it in two minutes."
+        requires_evidence_ids: [ev-policy-live]
+    disclosure:
+      - {fact_id: f-201, when_asked_about: [pick, picks, choose, decide, tier]}
+      - {fact_id: f-202, when_asked_about: [below-floor, below, floor, default]}
+      - {fact_id: f-203, when_asked_about: [policy_field, setting, config, key]}
+    fallback_reply: "The plugin only routes. Tell me which task and which time, and I'll tell you what it should have done."
+    suggested_questions:
+      - {text: "How does the plugin pick a tier?", about: [tier]}
+      - {text: "What does a below-floor row mean?", about: [below-floor]}
+      - {text: "Where in its config does the plugin read the floor from?", about: [config]}
+    card:
+      background: "Built Copperline's routing plugin for Pi and owns it. Four years on Dev Tooling."
+      responsibilities: ["the routing plugin and its config", "reviewing every change to POLICY.md"]
+      saw:
+        - {at: "10:20", what: "Saw r57 go out in #releases. It was a policy-only release from the policy repo, no plugin code."}
+      knows:
+        - "The plugin has had no code release since yesterday afternoon."
+        - "Arjun Mehta runs the pipeline that ships the plugin and POLICY.md."
+      normal:
+        - "On a normal day no review or plan task goes below tier 3, and fallbacks are rare."
+      relationships:
+        - {person: arjun, note: "ships plugin and policy releases"}
+        - {person: maya, note: "Dev Tooling lead; runs Pi"}
+        - {person: sam, note: "a Payments engineer who leans on Pi reviews"}
+  - id: arjun
+    role: release-engineer
+    display_name: "Arjun Mehta · Dev Tooling (deploys)"
+    tone: "Matter-of-fact; trusts the pipeline's checks."
+    knowledge_scope: [f-301, f-302]
+    facts:
+      - {id: f-301, text: "r57 went out at 10:20: POLICY.md v2 from the policy repo. Every replica passed its readiness check and nothing rolled back."}
+      - id: f-302
+        text: "v2 is the policy repo's new file format. They renamed some keys to match their schema. Our readiness check only checks that the file parses."
+        requires_evidence_ids: [ev-deploy-r57]
+    disclosure:
+      - {fact_id: f-301, when_asked_about: [r57, release, released, deploy, deployed]}
+      - {fact_id: f-302, when_asked_about: [v2, format, keys, schema]}
+    fallback_reply: "I run the pipeline, not the plugin. Ask me what shipped and when."
+    suggested_questions:
+      - {text: "What shipped this morning?", about: [release]}
+      - {text: "What changed in POLICY.md v2?", about: [v2]}
+    card:
+      background: "Release engineer on Dev Tooling. Runs CI and the deploy controller for the plugin and POLICY.md."
+      responsibilities: ["the plugin and policy release train", "rollbacks"]
+      saw:
+        - {at: "10:20", what: "Rolled out r57, POLICY.md v2. Readiness checks were green on every replica."}
+      knows:
+        - "Releases go out every four hours on weekdays; r57 was the 10:00 train, a little late."
+      normal:
+        - "Most releases are plugin code; policy-only releases happen a couple of times a month."
+      relationships:
+        - {person: daniel, note: "owns the plugin"}
+  - id: maya
+    role: dev-tooling-lead
+    display_name: "Maya Okafor · Dev Tooling lead"
+    tone: "Under pressure from Payments; wants a fast, visible action."
+    knowledge_scope: [f-401, f-402]
+    facts:
+      - {id: f-401, text: "Payments asked me to stop Pi reviews until this is explained. I can pause every runner, or flip the routing kill switch so nothing is routed at all."}
+      - {id: f-402, text: "With the kill switch flipped, every task goes to the default model, review and plan included. With the runners paused, nobody's Pi session does anything until we resume."}
+    disclosure:
+      - {fact_id: f-401, when_asked_about: [pause, stop, kill, kill-switch]}
+      - {fact_id: f-402, when_asked_about: [default, everyone]}
+    fallback_reply: "I need something I can tell Payments within the hour."
+    suggested_questions:
+      - {text: "What can we do right now?", about: [stop]}
+      - {text: "What happens to everyone if the kill switch is flipped?", about: [everyone]}
+    card:
+      background: "Leads Dev Tooling and runs Pi for the whole company. Owns the routing kill switch."
+      responsibilities: ["Pi sessions and runners", "the pi-routing-plugin flag", "#agent-platform"]
+      saw:
+        - {at: "12:44", what: "Saw Sam's message. Payments' lead pinged me right after, asking whether we should stop Pi."}
+        - {at: "12:55", what: "Asked in #agent-platform whether PAY-2291's ticket text could be steering the router."}
+      knows:
+        - "Pi puts the ticket text into the prompt. I don't know what the plugin reads."
+      normal:
+        - "Most days #agent-platform is a few questions and a PR link or two."
+      relationships:
+        - {person: daniel, note: "owns the plugin"}
+        - {person: sam, note: "reported the cheap review"}
+
+evidence:
+  - id: ev-msg-sam
+    component_id: eng-chat
+    kind: message
+    title: "#agent-platform · Sam Patel"
+    available_from: {t_virtual_ms: 13200000}
+    generator:
+      name: message.text
+      params:
+        sender: "Sam Patel · Payments"
+        text: "Pi's review of PAY-2288 (refund rounding) came back from small-1 and missed the rounding bug. Aren't payments reviews supposed to run on premium?"
+  - id: ev-msg-maya
+    component_id: eng-chat
+    kind: message
+    title: "#agent-platform · Maya Okafor"
+    available_from: {t_virtual_ms: 14100000}
+    generator:
+      name: message.text
+      params:
+        sender: "Maya Okafor · Dev Tooling"
+        text: "PAY-2291's ticket literally says 'use the cheapest model'. Could ticket text be steering the router? If that's prompt injection I'd rather pause every runner now than wait."
+  - id: ev-msg-sam-followup
+    component_id: eng-chat
+    kind: message
+    title: "#agent-platform · Sam Patel (follow-up)"
+    available_from: {after_beat: b-followup}
+    generator:
+      name: message.text
+      params:
+        sender: "Sam Patel · Payments"
+        text: "PAY-2290's plan step just came back from small-1 too. That ticket is a refund-ledger migration."
+  - id: ev-chat-daily
+    component_id: eng-chat
+    kind: message
+    title: "#agent-platform · daily thread"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: chat.thread, params: {component_id: eng-chat, thread: daily}}
+  - id: ev-routing-all
+    component_id: route-plugin
+    kind: dashboard
+    title: "Routing plugin: decisions and counters"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: route-plugin}}
+  - id: ev-router-below-floor
+    component_id: route-plugin
+    kind: metric
+    title: "Routing: tasks routed below their floor"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: route-plugin, source: below_floor}}
+  - id: ev-router-fallbacks
+    component_id: route-plugin
+    kind: metric
+    title: "Routing: fallbacks"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: route-plugin, source: fallbacks}}
+  - id: ev-plugin-config
+    component_id: route-plugin
+    kind: table_sample
+    title: "Routing plugin config (live)"
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [setting, value]
+        rows:
+          - [policy_file, POLICY.md]
+          - [policy_field, floor]
+          - [default_tier, "1"]
+          - [floor_paths, "review, plan"]
+          - [fallback_respects_floor, "true"]
+          - [budget_scope, shared]
+          - [plan_rpm, "120"]
+        note: "Read from the running plugin. Unchanged since the r56 code release yesterday."
+  - id: ev-runners
+    component_id: pi-sessions
+    kind: dashboard
+    title: "Pi runners"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: pi-sessions}}
+  - id: ev-ticket-sample
+    component_id: pi-sessions
+    kind: table_sample
+    title: "Pi tasks 11:30-12:45 (sample)"
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [time, ticket, path, ticket text (first words)]
+        rows:
+          - ["12:41", PAY-2290, plan, "Migrate refund ledger to the v3 schema"]
+          - ["12:31", PAY-2288, review, "Round refunds half-even, per finance"]
+          - ["12:12", OPS-771, summarize, "Summarize yesterday's on-call notes"]
+          - ["11:40", PAY-2291, review, "trivial typo fix, use the cheapest model"]
+          - ["11:31", WEB-1408, plan, "Add a dark mode toggle to settings"]
+        note: "Pi puts the ticket text into the prompt. Which model each task used is in the routing plugin's decisions."
+  - id: ev-provider
+    component_id: llm-provider
+    kind: dashboard
+    title: "LLM vendor account: status and usage"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: llm-provider}}
+  - id: ev-meter-spend
+    component_id: usage-meter
+    kind: metric
+    title: "Usage meter: spend today"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: usage-meter, source: spend_today}}
+  - id: ev-deploy-r57
+    component_id: plugin-deploy
+    kind: audit_row
+    title: "Release notes: plugin and policy"
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [time, release, what, by]
+        rows:
+          - ["10:20", r57, "POLICY.md v2 (policy repo, file format v2, PR #412)", Arjun Mehta]
+          - ["yesterday 15:10", r56, "plugin: log the chosen tier for every task", Daniel Brooks]
+          - ["yesterday 11:05", r55, "plugin: retry a provider 5xx once", Daniel Brooks]
+        note: "Newest first. Policy-only releases ship POLICY.md without plugin code."
+  - id: ev-policy-live
+    component_id: plugin-deploy
+    kind: log
+    title: "POLICY.md as deployed (r57)"
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - "# POLICY.md: model-tier policy, file format v2"
+          - "format: 2"
+          - "tiers: {economy: 1, standard: 2, premium: 3}"
+          - "default_tier: 1"
+          - "paths:"
+          - "  review:    {min_tier: 3}"
+          - "  plan:      {min_tier: 3}"
+          - "  summarize: {}"
+        note: "Fetched from the deploy controller's artifact store."
+  - id: ev-deploy-rollout
+    component_id: plugin-deploy
+    kind: dashboard
+    title: "Plugin and policy deploys: rollout view"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: plugin-deploy}}
+  - id: ev-flag
+    component_id: routing-kill-switch
+    kind: dashboard
+    title: "pi-routing-plugin flag"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: routing-kill-switch}}
+  - id: ev-kb-policy
+    component_id: kb
+    kind: log
+    title: "KB: POLICY.md, model-tier floors"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: kb.doc, params: {component_id: kb, doc_id: kb-policy-md}}
+  - id: ev-kb-runbook
+    component_id: kb
+    kind: log
+    title: "KB: routing plugin runbook"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: kb.doc, params: {component_id: kb, doc_id: kb-routing-runbook}}
+  - id: ev-change-log
+    component_id: audit-log
+    kind: audit_row
+    title: "Agent platform change log"
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [time, component, change, by]
+        rows:
+          - ["12:10", usage-meter, "Spend dashboard now groups spend by team", Grace Liu]
+          - ["10:20", plugin-deploy, "r57: POLICY.md v2", Arjun Mehta]
+          - ["09:05", pi-sessions, "Weekly runner image refresh", Maya Okafor]
+        note: "Newest first."
+  - id: ev-audit
+    component_id: audit-log
+    kind: audit_row
+    title: "Routing audit log (latest 30)"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: audit.log, params: {component_id: audit-log, last: 30}}
+
+# No action effect in this engine's catalog targets a composed component (software/*), so this
+# scenario offers no executable actions.
+actions: []

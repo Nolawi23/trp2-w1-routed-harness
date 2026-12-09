@@ -19,3 +19,6 @@ __pycache__/
 # Sim Hours interim: downloaded authoring skills and the local upload zip (not committed)
 interim/skills/
 interim/upload/
+
+# Sim Hours scenarios: sealed halves, rubrics and design briefs hold the answers (never committed)
+interim/sealed/

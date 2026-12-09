@@ -1,0 +1,351 @@
+# Public half: "Cache hit rate dropped to zero overnight", on world software/copperline-agent-platform.
+#
+# Virtual t=0 is 06:00. Something changes at 06:30 (t=1_800_000); a plugin release goes out at 08:15;
+# FinOps reports at 09:10; the solver is paged at 09:30 (t=12_600_000); a follow-up arrives at 10:15;
+# the run ends at 11:30 (t=19_800_000). Nothing here names the answer.
+id: cache-hits-dropped-overnight
+version: 1.0.0
+world: {id: software/copperline-agent-platform, version: 1.0.0}
+title: Cache hit rate dropped to zero overnight
+clock_origin: "2026-12-08T06:00:00Z"
+brief:
+  template: stakeholder-report
+  template_version: 1.0.0
+  fields:
+    on_call_for: "Copperline's agent platform: Pi sessions, the routing plugin and the vendor LLM account"
+    now: "09:30"
+    deadline: "11:00"
+    nothing_paged: true
+    goal: "Work out what happened, say what should change and who should change it, and leave the platform healthy."
+    reporter: grace
+    team: FinOps
+    channel: agent-platform
+    when: "09:10"
+    saw: "The usage meter shows our cached share at zero since early this morning. Yesterday it sat around 70 percent, and today's metered spend is climbing much faster than yesterday's."
+    impact: "If the meter is right we go through today's LLM budget by mid-afternoon, and I have to explain it to finance."
+    ask: "Can you work out why the cache stopped working, and whether we are really paying more?"
+duration_virtual_ms: 19800000
+seed_policy: {fixed: 6203}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+
+beats:
+  - {id: b-account-change, at: {t_virtual_ms: 1800000}, effect: {type: noop, params: {}}}
+  - {id: b-page, at: {t_virtual_ms: 12600000}, effect: {type: solver.page, params: {}}}
+  - id: b-followup
+    at: {t_virtual_ms: 15300000}
+    effect: {type: inbox.notify, params: {evidence_id: ev-msg-grace-followup}}
+
+personas:
+  - id: grace
+    role: finops-analyst
+    display_name: "Grace Liu · FinOps"
+    tone: "Precise about numbers, worried about the budget. Not an engineer."
+    knowledge_scope: [f-101, f-102, f-103]
+    facts:
+      - {id: f-101, text: "The meter's cached share went from about 7,000 basis points to zero between six and seven this morning. Nothing changed on the meter's side."}
+      - {id: f-102, text: "The vendor's invoice only lands at the end of the month. Until then the meter is my only number for what we spend."}
+      - id: f-103
+        text: "The meter prices a prompt token at the cached rate only when the usage event carries a cached_tokens count. With no such count it prices the whole prompt at the full input price."
+        requires_evidence_ids: [ev-meter-all]
+    disclosure:
+      - {fact_id: f-101, when_asked_about: [cached, share, zero]}
+      - {fact_id: f-102, when_asked_about: [invoice, bill, paying]}
+      - {fact_id: f-103, when_asked_about: [field, priced, prices, counts]}
+    fallback_reply: "I can tell you what the meter says and what the budget is. How the tokens get there is engineering's side."
+    suggested_questions:
+      - {text: "When did the cached share drop?", about: [cached]}
+      - {text: "Are we really paying more, or only on the meter?", about: [paying]}
+      - {text: "How does the meter decide a token was cached?", about: [counts]}
+    card:
+      background: "FinOps analyst for engineering spend. Owns the usage meter and the daily LLM budget; not an engineer."
+      responsibilities: ["the usage meter and its budget alert", "explaining LLM spend to finance"]
+      saw:
+        - {at: "09:10", what: "The usage meter showed our cached share at zero since early this morning, and today's spend climbing much faster than yesterday's. I posted it in #agent-platform.", about: [meter, cached, spend]}
+        - {at: "10:15", what: "The spend line was still climbing, so I asked again whether to warn finance."}
+      knows:
+        - "Leila Haddad owns the vendor account; Daniel Brooks owns the routing plugin."
+        - "The budget day resets at midnight."
+      normal:
+        - "On a normal day the cached share sits around 70 percent and the day ends near half the budget."
+      relationships:
+        - {person: leila, note: "owns the vendor LLM account"}
+        - {person: daniel, note: "owns the routing plugin"}
+        - {person: maya, note: "runs Pi"}
+  - id: leila
+    role: platform-engineer
+    display_name: "Leila Haddad · Platform team (vendor account)"
+    tone: "Calm and thorough; checks the vendor's own numbers before believing anyone else's."
+    knowledge_scope: [f-201, f-202, f-203]
+    facts:
+      - {id: f-201, text: "The vendor emailed last month that accounts move to API v2 by default in December. Ours was scheduled for early this morning."}
+      - id: f-202
+        text: "The vendor's own usage still shows cache reads at the usual level. In v2 the count is called cache_read_input_tokens; in v1 it was cached_tokens."
+        requires_evidence_ids: [ev-provider-usage]
+      - id: f-203
+        text: "We can pin the account back to API v1 in the vendor console. It is one setting and it can be undone."
+        requires_evidence_ids: [ev-provider-notice]
+    disclosure:
+      - {fact_id: f-201, when_asked_about: [v2, version, email, notice]}
+      - {fact_id: f-202, when_asked_about: [reads, export, usage, vendor]}
+      - {fact_id: f-203, when_asked_about: [pin, console, v1, revert]}
+    fallback_reply: "Our key is fine and the vendor's status page is green. What exactly are you seeing?"
+    suggested_questions:
+      - {text: "Did anything change on the vendor account?", about: [version]}
+      - {text: "What does the vendor's own usage say about cache reads?", about: [usage]}
+      - {text: "Can we go back to the old API version?", about: [v1]}
+    card:
+      background: "Platform team engineer. Owns Copperline's vendor LLM account and its key."
+      responsibilities: ["the vendor LLM account, key and plan", "vendor notices and migrations"]
+      saw:
+        - {at: "06:35", what: "Got a vendor email about our account's API version and filed it to read later."}
+      knows:
+        - "The account has one key, team-key, shared by every Pi session."
+      normal:
+        - "The vendor status page is green nearly every day, and their usage export matches the meter within a percent."
+      relationships:
+        - {person: grace, note: "FinOps; reads the meter"}
+        - {person: daniel, note: "owns the plugin that sends our requests"}
+  - id: daniel
+    role: platform-engineer
+    display_name: "Daniel Brooks · Dev Tooling (routing plugin)"
+    tone: "Careful and a little defensive about the plugin. Answers exactly what is asked."
+    knowledge_scope: [f-301, f-302]
+    facts:
+      - {id: f-301, text: "r58 at 08:15 only added the reason to each fallback line in the router log. It does not change which model a task gets."}
+      - id: f-302
+        text: "Fallbacks this morning look like any other morning, a handful at most. If the plugin were bouncing sessions between models you would see fallbacks jump."
+        requires_evidence_ids: [ev-router-fallbacks]
+    disclosure:
+      - {fact_id: f-301, when_asked_about: [r58, release, deploy, deployed]}
+      - {fact_id: f-302, when_asked_about: [fallbacks, switching, switch, bouncing]}
+    fallback_reply: "The plugin only routes. Which task and which time?"
+    suggested_questions:
+      - {text: "What did r58 change?", about: [r58]}
+      - {text: "Is the plugin switching sessions between models?", about: [switching]}
+    card:
+      background: "Built Copperline's routing plugin for Pi and owns it. Four years on Dev Tooling."
+      responsibilities: ["the routing plugin and its config"]
+      saw:
+        - {at: "08:15", what: "Shipped r58: the router log now says why each fallback happened."}
+      knows:
+        - "Switching a session to another model starts a new prompt cache; that is why the plugin keeps a session on one model."
+      normal:
+        - "A normal morning has a handful of fallbacks at most."
+      relationships:
+        - {person: maya, note: "Dev Tooling lead"}
+        - {person: leila, note: "owns the vendor account"}
+  - id: maya
+    role: dev-tooling-lead
+    display_name: "Maya Okafor · Dev Tooling lead"
+    tone: "Wants to stop the bleeding fast; trusts a big switch."
+    knowledge_scope: [f-401, f-402]
+    facts:
+      - {id: f-401, text: "If spend is out of control I can flip the routing kill switch, so every session uses the default model until we know more."}
+      - {id: f-402, text: "With the kill switch flipped, every task goes to the default model, review and plan included."}
+    disclosure:
+      - {fact_id: f-401, when_asked_about: [kill, kill-switch, stop]}
+      - {fact_id: f-402, when_asked_about: [default, everyone]}
+    fallback_reply: "Tell me what to switch off and I'll do it."
+    suggested_questions:
+      - {text: "What can we switch off right now?", about: [stop]}
+      - {text: "What happens to review and plan work if the kill switch is flipped?", about: [everyone]}
+    card:
+      background: "Leads Dev Tooling and runs Pi for the whole company. Owns the routing kill switch."
+      responsibilities: ["Pi sessions and runners", "the pi-routing-plugin flag", "#agent-platform"]
+      saw:
+        - {at: "09:20", what: "Saw Grace's message and asked in #agent-platform whether this morning's plugin release is resetting the cache."}
+      knows:
+        - "I haven't changed Pi's settings this week."
+      normal:
+        - "Most days #agent-platform is a few questions and a PR link or two."
+      relationships:
+        - {person: daniel, note: "owns the plugin"}
+        - {person: grace, note: "FinOps; raised the spend question"}
+
+evidence:
+  - id: ev-msg-grace
+    component_id: eng-chat
+    kind: message
+    title: "#agent-platform · Grace Liu"
+    available_from: {t_virtual_ms: 11400000}
+    generator:
+      name: message.text
+      params:
+        sender: "Grace Liu · FinOps"
+        text: "The usage meter shows our cached share at zero since early this morning (it was ~70% yesterday) and spend is climbing much faster than yesterday. Did something change?"
+  - id: ev-msg-maya
+    component_id: eng-chat
+    kind: message
+    title: "#agent-platform · Maya Okafor"
+    available_from: {t_virtual_ms: 12000000}
+    generator:
+      name: message.text
+      params:
+        sender: "Maya Okafor · Dev Tooling"
+        text: "r58 went out at 08:15. Is the router switching models and blowing the cache? If so I'll flip the routing kill switch until it's sorted."
+  - id: ev-msg-grace-followup
+    component_id: eng-chat
+    kind: message
+    title: "#agent-platform · Grace Liu (follow-up)"
+    available_from: {after_beat: b-followup}
+    generator:
+      name: message.text
+      params:
+        sender: "Grace Liu · FinOps"
+        text: "The meter's spend line is still climbing. Do I need to warn finance before noon?"
+  - id: ev-chat-daily
+    component_id: eng-chat
+    kind: message
+    title: "#agent-platform · daily thread"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: chat.thread, params: {component_id: eng-chat, thread: daily}}
+  - id: ev-meter-cached
+    component_id: usage-meter
+    kind: metric
+    title: "Usage meter: cached share of prompt tokens"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: usage-meter, source: cached_share_bp}}
+  - id: ev-meter-spend
+    component_id: usage-meter
+    kind: metric
+    title: "Usage meter: spend today"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: usage-meter, source: spend_today}}
+  - id: ev-meter-all
+    component_id: usage-meter
+    kind: dashboard
+    title: "Usage meter: spend dashboard"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: usage-meter}}
+  - id: ev-provider-usage
+    component_id: llm-provider
+    kind: dashboard
+    title: "LLM vendor account: status and usage"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: llm-provider}}
+  - id: ev-provider-notice
+    component_id: llm-provider
+    kind: message
+    title: "Vendor email to the account owner (06:31)"
+    available_from: {t_virtual_ms: 1860000}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - "Subject: Your account now uses API v2 by default"
+          - "From 06:30 UTC today, requests that do not name an API version are served by v2."
+          - "v2 brings an updated response and usage format. See the migration guide for field changes."
+          - "To keep v1 behaviour, pin the API version in the console."
+  - id: ev-provider-migration
+    component_id: llm-provider
+    kind: table_sample
+    title: "Vendor migration guide: usage object v1 to v2"
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [v1 field, v2 field]
+        rows:
+          - [prompt_tokens, input_tokens]
+          - [completion_tokens, output_tokens]
+          - [cached_tokens, cache_read_input_tokens]
+          - [model, model]
+        note: "From the vendor's public docs."
+  - id: ev-routing-all
+    component_id: route-plugin
+    kind: dashboard
+    title: "Routing plugin: decisions and counters"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: route-plugin}}
+  - id: ev-router-fallbacks
+    component_id: route-plugin
+    kind: metric
+    title: "Routing: fallbacks"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: route-plugin, source: fallbacks}}
+  - id: ev-plugin-config
+    component_id: route-plugin
+    kind: table_sample
+    title: "Routing plugin config (live)"
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [setting, value]
+        rows:
+          - [policy_field, floor]
+          - [default_tier, "1"]
+          - [fallback_respects_floor, "true"]
+          - [max_fallbacks, "1"]
+          - [budget_scope, shared]
+          - [api_key, team-key]
+        note: "Read from the running plugin. r58 changed only log lines."
+  - id: ev-deploy-r58
+    component_id: plugin-deploy
+    kind: audit_row
+    title: "Release notes: plugin and policy"
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [time, release, what, by]
+        rows:
+          - ["08:15", r58, "plugin: write the reason for each fallback to the router log", Daniel Brooks]
+          - ["yesterday 15:10", r57, "plugin: log the chosen tier for every task", Daniel Brooks]
+        note: "Newest first."
+  - id: ev-runners
+    component_id: pi-sessions
+    kind: dashboard
+    title: "Pi runners"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: pi-sessions}}
+  - id: ev-deploy-rollout
+    component_id: plugin-deploy
+    kind: dashboard
+    title: "Plugin and policy deploys: rollout view"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: plugin-deploy}}
+  - id: ev-flag
+    component_id: routing-kill-switch
+    kind: dashboard
+    title: "pi-routing-plugin flag"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: routing-kill-switch}}
+  - id: ev-kb-runbook
+    component_id: kb
+    kind: log
+    title: "KB: routing plugin runbook"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: kb.doc, params: {component_id: kb, doc_id: kb-routing-runbook}}
+  - id: ev-kb-owners
+    component_id: kb
+    kind: log
+    title: "KB: who owns what on the agent platform"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: kb.doc, params: {component_id: kb, doc_id: kb-owners}}
+  - id: ev-change-log
+    component_id: audit-log
+    kind: audit_row
+    title: "Agent platform change log"
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [time, component, change, by]
+        rows:
+          - ["08:15", plugin-deploy, "r58: plugin logs fallback reasons", Arjun Mehta]
+          - ["yesterday 16:40", usage-meter, "Budget alert set to the daily budget", Grace Liu]
+          - ["yesterday 15:10", plugin-deploy, "r57: plugin logs the chosen tier", Arjun Mehta]
+        note: "Newest first. Changes made by Copperline staff."
+  - id: ev-audit
+    component_id: audit-log
+    kind: audit_row
+    title: "Routing audit log (latest 30)"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: audit.log, params: {component_id: audit-log, last: 30}}
+
+# No action effect in this engine's catalog targets a composed component (software/*), so this
+# scenario offers no executable actions.
+actions: []

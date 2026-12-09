@@ -1,0 +1,333 @@
+# Public half: "429s as soon as runs go parallel", on world software/copperline-agent-platform.
+#
+# Virtual t=0 is 09:00. An eval batch goes parallel at 10:05 (t=3_900_000); Dev Tooling reports at
+# 10:50; the solver is paged at 11:00 (t=7_200_000); a follow-up arrives at 12:15; the run ends at
+# 13:00 (t=14_400_000). Nothing here names the answer.
+id: parallel-runs-hit-429s
+version: 1.0.0
+world: {id: software/copperline-agent-platform, version: 1.0.0}
+title: 429s as soon as runs go parallel
+clock_origin: "2026-12-08T09:00:00Z"
+brief:
+  template: stakeholder-report
+  template_version: 1.0.0
+  fields:
+    on_call_for: "Copperline's agent platform: Pi sessions, the routing plugin and the vendor LLM account"
+    now: "11:00"
+    deadline: "12:30"
+    nothing_paged: true
+    goal: "Work out what happened, say what should change and who should change it, and leave the platform healthy."
+    reporter: maya
+    team: Dev Tooling
+    channel: agent-platform
+    when: "10:50"
+    saw: "Since the eval batch went to 4 parallel workers at 10:05, Pi tasks keep failing with 429 Too Many Requests. Single-worker runs were fine all week."
+    impact: "Half of the eval batch has failed, and engineers' own Pi sessions are starting to fail too."
+    ask: "Did the vendor cut our limit? Find out what is going on and how we get back under it."
+duration_virtual_ms: 14400000
+seed_policy: {fixed: 7311}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+
+beats:
+  - {id: b-parallel, at: {t_virtual_ms: 3900000}, effect: {type: noop, params: {}}}
+  - {id: b-page, at: {t_virtual_ms: 7200000}, effect: {type: solver.page, params: {}}}
+  - id: b-followup
+    at: {t_virtual_ms: 11700000}
+    effect: {type: inbox.notify, params: {evidence_id: ev-msg-maya-followup}}
+
+personas:
+  - id: maya
+    role: dev-tooling-lead
+    display_name: "Maya Okafor · Dev Tooling lead"
+    tone: "Impatient to get the eval batch through; reaches for the quickest knob."
+    knowledge_scope: [f-101, f-102, f-103]
+    facts:
+      - {id: f-101, text: "The eval batch went from 1 worker to 4 at 10:05; 4 is the eval harness's default. Each worker is a Pi process going through the plugin like everyone else's sessions."}
+      - {id: f-102, text: "Pi retries a 429 once. I could set retries to 3 on the runners so the batch gets through eventually. It's one setting."}
+      - {id: f-103, text: "Single-worker eval runs were clean all last week: no 429s at all."}
+    disclosure:
+      - {fact_id: f-101, when_asked_about: [batch, parallel, workers, worker]}
+      - {fact_id: f-102, when_asked_about: [retry, retries]}
+      - {fact_id: f-103, when_asked_about: [single, week, before]}
+    fallback_reply: "I need the eval batch green today. What do you need from me?"
+    suggested_questions:
+      - {text: "What changed at 10:05?", about: [parallel]}
+      - {text: "What do the runners do with a 429?", about: [retries]}
+      - {text: "Did single-worker runs ever hit 429s?", about: [single]}
+    card:
+      background: "Leads Dev Tooling and runs Pi for the company, including the eval batches."
+      responsibilities: ["Pi sessions and runners", "the nightly and ad-hoc eval batches", "#agent-platform"]
+      saw:
+        - {at: "10:05", what: "Started today's eval batch with 4 parallel workers instead of 1."}
+        - {at: "10:50", what: "Since the eval batch went to 4 parallel workers at 10:05, Pi tasks keep failing with 429 Too Many Requests. Single-worker runs were fine all week. Posted in #agent-platform.", about: [429, eval]}
+        - {at: "12:15", what: "Engineers' interactive sessions started getting 429s too, so I posted a follow-up."}
+      knows:
+        - "Leila Haddad owns the vendor account; Daniel Brooks owns the routing plugin."
+      normal:
+        - "A normal day has no 429s at all; the plugin is meant to keep us under the vendor's limit."
+      relationships:
+        - {person: daniel, note: "owns the routing plugin"}
+        - {person: leila, note: "owns the vendor account"}
+  - id: daniel
+    role: platform-engineer
+    display_name: "Daniel Brooks · Dev Tooling (routing plugin)"
+    tone: "Careful and a little defensive about the plugin. Answers exactly what is asked."
+    knowledge_scope: [f-201, f-202, f-203]
+    facts:
+      - {id: f-201, text: "The plugin is supposed to keep us under the vendor's limit with one plan budget of 120 requests a minute for all sessions. That is what the runbook says."}
+      - id: f-202
+        text: "Provider 429s mean the plugin let more than 120 a minute through. Since r53 each plugin process keeps its own budget counter, so each process thinks the whole 120 is its own."
+        requires_evidence_ids: [ev-router-429]
+      - id: f-203
+        text: "Rolling the plugin back to r52 brings the shared counter back. Until then, running the batch on one worker keeps us under the limit."
+        requires_evidence_ids: [ev-release-notes]
+    disclosure:
+      - {fact_id: f-201, when_asked_about: [budget, limit, plan]}
+      - {fact_id: f-202, when_asked_about: [429, 429s, through, provider]}
+      - {fact_id: f-203, when_asked_about: [r53, r52, rollback, roll]}
+    fallback_reply: "The plugin only routes. Which task, which time?"
+    suggested_questions:
+      - {text: "How does the plugin keep us under the vendor's limit?", about: [budget]}
+      - {text: "Why would the plugin let provider 429s through?", about: [429s]}
+      - {text: "Can we roll back r53?", about: [r53]}
+    card:
+      background: "Built Copperline's routing plugin for Pi and owns it. Four years on Dev Tooling."
+      responsibilities: ["the routing plugin and its config"]
+      saw:
+        - {at: "10:55", what: "Saw Maya's thread and opened the routing dashboard."}
+      knows:
+        - "Arjun Mehta ships plugin releases on the four-hour train."
+      normal:
+        - "The routing dashboard normally shows no provider 429s at all."
+      relationships:
+        - {person: maya, note: "Dev Tooling lead; runs the eval batches"}
+        - {person: leila, note: "owns the vendor account"}
+  - id: leila
+    role: platform-engineer
+    display_name: "Leila Haddad · Platform team (vendor account)"
+    tone: "Calm and thorough; checks the vendor console before answering."
+    knowledge_scope: [f-301, f-302, f-303]
+    facts:
+      - {id: f-301, text: "We are on the vendor's Team plan with one key, team-key, shared by every Pi session."}
+      - id: f-302
+        text: "That email is about free-tier keys from January. Ours is a paid Team plan, and its per-key limit has not changed since March."
+        requires_evidence_ids: [ev-provider-email]
+      - id: f-303
+        text: "The vendor sees team-key sending well over its per-minute limit since about 10:05. The 429s are the vendor enforcing our own plan, not a new one."
+        requires_evidence_ids: [ev-provider-all]
+    disclosure:
+      - {fact_id: f-301, when_asked_about: [team, key, account]}
+      - {fact_id: f-302, when_asked_about: [email, free-tier, cut, changed]}
+      - {fact_id: f-303, when_asked_about: [sending, sees, rate, over]}
+    fallback_reply: "Our key works and the vendor's status page is green. What exactly are you seeing?"
+    suggested_questions:
+      - {text: "Which plan and key are we on?", about: [key]}
+      - {text: "Did the vendor cut our limit?", about: [cut]}
+      - {text: "What request rate does the vendor see from us?", about: [rate]}
+    card:
+      background: "Platform team engineer. Owns Copperline's vendor LLM account, its plan and its key."
+      responsibilities: ["the vendor LLM account, key and plan", "vendor notices"]
+      saw:
+        - {at: "10:40", what: "Got a vendor email about free-tier rate limits and forwarded it to the Platform channel."}
+      knows:
+        - "The plan's limits are on the vendor console's plan page."
+      normal:
+        - "We hit the per-key limit maybe once a month, for a minute or so."
+      relationships:
+        - {person: maya, note: "runs Pi"}
+        - {person: daniel, note: "owns the plugin that sends our requests"}
+
+evidence:
+  - id: ev-msg-maya
+    component_id: eng-chat
+    kind: message
+    title: "#agent-platform · Maya Okafor"
+    available_from: {t_virtual_ms: 6600000}
+    generator:
+      name: message.text
+      params:
+        sender: "Maya Okafor · Dev Tooling"
+        text: "Since the eval batch went to 4 parallel workers at 10:05, Pi tasks keep failing with 429 Too Many Requests. Single-worker runs were fine all week. Did the vendor cut our limit?"
+  - id: ev-msg-sam
+    component_id: eng-chat
+    kind: message
+    title: "#agent-platform · Sam Patel"
+    available_from: {t_virtual_ms: 7500000}
+    generator:
+      name: message.text
+      params:
+        sender: "Sam Patel · Payments"
+        text: "Saw a vendor email doing the rounds about new rate limits. That has to be it, right? They cut us."
+  - id: ev-msg-maya-followup
+    component_id: eng-chat
+    kind: message
+    title: "#agent-platform · Maya Okafor (follow-up)"
+    available_from: {after_beat: b-followup}
+    generator:
+      name: message.text
+      params:
+        sender: "Maya Okafor · Dev Tooling"
+        text: "Engineers' interactive sessions are getting 429s now too, not just the eval batch. Should I just bump retries to 3?"
+  - id: ev-chat-daily
+    component_id: eng-chat
+    kind: message
+    title: "#agent-platform · daily thread"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: chat.thread, params: {component_id: eng-chat, thread: daily}}
+  - id: ev-router-429
+    component_id: route-plugin
+    kind: metric
+    title: "Routing: provider 429s"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: route-plugin, source: provider_429s}}
+  - id: ev-routing-all
+    component_id: route-plugin
+    kind: dashboard
+    title: "Routing plugin: decisions and counters"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: route-plugin}}
+  - id: ev-plugin-config
+    component_id: route-plugin
+    kind: table_sample
+    title: "Routing plugin config (live)"
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [setting, value]
+        rows:
+          - [budget_scope, shared]
+          - [plan_rpm, "120"]
+          - [processes, "8"]
+          - [max_fallbacks, "1"]
+          - [api_key, team-key]
+        note: "Read from the running plugin."
+  - id: ev-release-notes
+    component_id: plugin-deploy
+    kind: audit_row
+    title: "Release notes: plugin and policy"
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [date, release, what, by]
+        rows:
+          - ["12-04", r56, "plugin: log the chosen tier for every task", Daniel Brooks]
+          - ["11-27", r55, "POLICY.md: add the plan path", Arjun Mehta]
+          - ["11-20", r54, "plugin: retry a provider 5xx once", Daniel Brooks]
+          - ["11-17", r53, "plugin: plan-budget counter without the shared lock (faster request path)", Daniel Brooks]
+          - ["11-10", r52, "plugin: shared plan budget across sessions", Daniel Brooks]
+        note: "Newest first. No release today."
+  - id: ev-runners-limited
+    component_id: pi-sessions
+    kind: metric
+    title: "Pi runners: tasks rate-limited"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: pi-sessions, source: tasks_rate_limited}}
+  - id: ev-runners
+    component_id: pi-sessions
+    kind: dashboard
+    title: "Pi runners"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: pi-sessions}}
+  - id: ev-batch-launch
+    component_id: pi-sessions
+    kind: log
+    title: "Eval batch launcher (10:05)"
+    available_from: {t_virtual_ms: 3900000}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - "10:05:02 eval batch trp2-eval started: agent pi, model large-1"
+          - "10:05:02 parallel workers: 4 (harness default; was 1 in last week's runs)"
+          - "10:05:03 4 workers up, each a Pi process on the shared runners"
+  - id: ev-provider-all
+    component_id: llm-provider
+    kind: dashboard
+    title: "LLM vendor account: status and usage"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: llm-provider}}
+  - id: ev-provider-limited
+    component_id: llm-provider
+    kind: metric
+    title: "LLM vendor: rate-limited requests"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: llm-provider, source: rate_limited}}
+  - id: ev-provider-limits
+    component_id: llm-provider
+    kind: table_sample
+    title: "Vendor console: plan and limits"
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [setting, value, last changed]
+        rows:
+          - [plan, "Team (paid)", "2026-03-02"]
+          - ["requests per minute per key", "120", "2026-03-02"]
+          - ["tokens per minute per key", "1000000", "2026-03-02"]
+          - [keys, team-key, "2026-03-02"]
+        note: "Copied from the vendor console's plan page."
+  - id: ev-provider-email
+    component_id: llm-provider
+    kind: message
+    title: "Vendor email (10:40): rate-limit changes"
+    available_from: {t_virtual_ms: 6000000}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - "Subject: Changes to free-tier rate limits"
+          - "From 1 January, free-tier keys move to 15 requests per minute."
+          - "Check your plan and limits in the console."
+  - id: ev-meter
+    component_id: usage-meter
+    kind: dashboard
+    title: "Usage meter: spend dashboard"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: usage-meter}}
+  - id: ev-deploy-rollout
+    component_id: plugin-deploy
+    kind: dashboard
+    title: "Plugin and policy deploys: rollout view"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: plugin-deploy}}
+  - id: ev-flag
+    component_id: routing-kill-switch
+    kind: dashboard
+    title: "pi-routing-plugin flag"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: routing-kill-switch}}
+  - id: ev-kb-runbook
+    component_id: kb
+    kind: log
+    title: "KB: routing plugin runbook"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: kb.doc, params: {component_id: kb, doc_id: kb-routing-runbook}}
+  - id: ev-change-log
+    component_id: audit-log
+    kind: audit_row
+    title: "Agent platform change log"
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [time, component, change, by]
+        rows:
+          - ["10:45", llm-provider, "Billing alert e-mail added for the vendor account", Leila Haddad]
+          - ["10:05", pi-sessions, "Eval batch run with 4 parallel workers", Maya Okafor]
+          - ["09:05", pi-sessions, "Weekly runner image refresh", Maya Okafor]
+        note: "Newest first."
+  - id: ev-audit
+    component_id: audit-log
+    kind: audit_row
+    title: "Routing audit log (latest 30)"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: audit.log, params: {component_id: audit-log, last: 30}}
+
+# No action effect in this engine's catalog targets a composed component (software/*), so this
+# scenario offers no executable actions.
+actions: []

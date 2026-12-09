@@ -1,0 +1,335 @@
+# Public half: "Cost per task doubled but nobody switched", on world software/copperline-agent-platform.
+#
+# Virtual t=0 is 09:00. A Pi settings rollout lands at 09:40 (t=2_400_000); a plugin release goes out
+# at 10:30; FinOps reports at 12:20; the solver is paged at 12:30 (t=12_600_000); a follow-up arrives
+# at 13:10; the run ends at 14:30 (t=19_800_000). Nothing here names the answer.
+id: cost-per-task-doubled
+version: 1.0.0
+world: {id: software/copperline-agent-platform, version: 1.0.0}
+title: Cost per task doubled but nobody switched
+clock_origin: "2026-12-08T09:00:00Z"
+brief:
+  template: stakeholder-report
+  template_version: 1.0.0
+  fields:
+    on_call_for: "Copperline's agent platform: Pi sessions, the routing plugin and the vendor LLM account"
+    now: "12:30"
+    deadline: "14:00"
+    nothing_paged: true
+    goal: "Work out what happened, say what should change and who should change it, and leave the platform healthy."
+    reporter: grace
+    team: FinOps
+    channel: agent-platform
+    when: "12:20"
+    saw: "Our cost per Pi task has almost doubled since this morning. Same number of tasks, same models on the routing dashboard, and nobody says they switched anything."
+    impact: "At this rate we spend the whole day's LLM budget by about 16:00, and finance will ask why."
+    ask: "What is making each task cost more, and who needs to change what?"
+duration_virtual_ms: 19800000
+seed_policy: {fixed: 8429}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+
+beats:
+  - {id: b-pi-settings, at: {t_virtual_ms: 2400000}, effect: {type: noop, params: {}}}
+  - {id: b-page, at: {t_virtual_ms: 12600000}, effect: {type: solver.page, params: {}}}
+  - id: b-followup
+    at: {t_virtual_ms: 15000000}
+    effect: {type: inbox.notify, params: {evidence_id: ev-msg-grace-followup}}
+
+personas:
+  - id: grace
+    role: finops-analyst
+    display_name: "Grace Liu · FinOps"
+    tone: "Precise about numbers, worried about the budget. Not an engineer."
+    knowledge_scope: [f-101, f-102, f-103, f-104]
+    facts:
+      - {id: f-101, text: "By noon we had spent about what we spend by four on a normal day, on the same number of tasks as last Tuesday."}
+      - {id: f-102, text: "The meter prices cached prompt tokens at a tenth of the full input price. On a normal day about 70 percent of prompt tokens are cached."}
+      - id: f-103
+        text: "The meter's cached share fell from about 7,000 basis points to a few hundred this morning, before ten. The task count did not move."
+        requires_evidence_ids: [ev-meter-cached]
+      - {id: f-104, text: "If routing is what keeps swapping models, I'd rather switch routing off with the kill switch until it's fixed. Every hour costs us."}
+    disclosure:
+      - {fact_id: f-101, when_asked_about: [spend, cost, budget, normal]}
+      - {fact_id: f-102, when_asked_about: [priced, prices, rate, tenth]}
+      - {fact_id: f-103, when_asked_about: [cached, share, fell, when]}
+      - {fact_id: f-104, when_asked_about: [routing, "off", kill, switch]}
+    fallback_reply: "I can tell you what the meter says and what the budget is. How the tokens get there is engineering's side."
+    suggested_questions:
+      - {text: "How far over a normal day are we?", about: [spend]}
+      - {text: "How does the meter price cached tokens?", about: [priced]}
+      - {text: "When did the cached share change?", about: [cached]}
+      - {text: "What would you do right now?", about: [routing]}
+    card:
+      background: "FinOps analyst for engineering spend. Owns the usage meter and the daily LLM budget; not an engineer."
+      responsibilities: ["the usage meter and its budget alert", "explaining LLM spend to finance"]
+      saw:
+        - {at: "12:00", what: "The midday spend check showed today well ahead of a normal Tuesday."}
+        - {at: "12:20", what: "Our cost per Pi task has almost doubled since this morning, with the same number of tasks and the same models on the routing dashboard. I posted it in #agent-platform.", about: [cost, spend, task]}
+        - {at: "13:10", what: "Spend was still climbing, so I asked whether we should switch routing off."}
+      knows:
+        - "Maya Okafor owns Pi and its runners; Daniel Brooks owns the routing plugin."
+        - "The budget day resets at midnight."
+      normal:
+        - "On a normal day the cached share sits around 70 percent and the day ends near half the budget."
+      relationships:
+        - {person: maya, note: "runs Pi"}
+        - {person: daniel, note: "owns the routing plugin"}
+  - id: maya
+    role: dev-tooling-lead
+    display_name: "Maya Okafor · Dev Tooling lead"
+    tone: "Proud of this morning's rollout; needs evidence before she believes Pi is involved."
+    knowledge_scope: [f-201, f-202, f-203]
+    facts:
+      - {id: f-201, text: "We rolled runner settings v14 out to every Pi runner at 09:40. The main change is that sessions compact their history when the context is 40 percent full instead of 80, so long sessions stay quick."}
+      - id: f-202
+        text: "Each compaction replaces the start of the conversation with a fresh summary, so the next request starts with different text. With v14 a busy session compacts every few turns instead of once or twice a day."
+        requires_evidence_ids: [ev-pi-session-log]
+      - id: f-203
+        text: "Putting the runners back on settings v13 restores the 80 percent threshold. I can push that in ten minutes; it needs no Pi restart."
+        requires_evidence_ids: [ev-pi-settings]
+    disclosure:
+      - {fact_id: f-201, when_asked_about: [settings, v14, rollout, changed, compact, compaction]}
+      - {fact_id: f-202, when_asked_about: [summary, start, prefix, often, turns]}
+      - {fact_id: f-203, when_asked_about: [v13, revert, back, undo]}
+    fallback_reply: "Pi is running fine: tasks are finishing and nobody's complained about speed. What do you need?"
+    suggested_questions:
+      - {text: "Did anything change on the Pi runners today?", about: [settings]}
+      - {text: "What does a compaction do to the conversation?", about: [summary]}
+      - {text: "Can you go back to the previous settings?", about: [revert]}
+    card:
+      background: "Leads Dev Tooling and runs Pi for the company, including the runners and their settings."
+      responsibilities: ["Pi sessions and runners", "runner settings and images", "#agent-platform"]
+      saw:
+        - {at: "09:40", what: "Rolled runner settings v14 out to all Pi runners."}
+        - {at: "12:25", what: "Saw Grace's thread; Pi itself looks healthy."}
+      knows:
+        - "Daniel Brooks owns the routing plugin; Arjun Mehta ships plugin releases."
+      normal:
+        - "A normal Pi session compacts its history once or twice a day."
+      relationships:
+        - {person: daniel, note: "owns the routing plugin"}
+        - {person: grace, note: "FinOps; watches the meter"}
+  - id: daniel
+    role: platform-engineer
+    display_name: "Daniel Brooks · Dev Tooling (routing plugin)"
+    tone: "Careful and a little defensive about the plugin. Answers exactly what is asked."
+    knowledge_scope: [f-301, f-302, f-303]
+    facts:
+      - {id: f-301, text: "r60 went out at 10:30. When a plan task's call to large-1 fails, the plugin now falls back to medium-1 instead of small-1. Nothing else changed."}
+      - id: f-302
+        text: "A fallback only happens after a provider error, and the dashboard shows the usual handful today. The plugin is sending each path to the same model it did yesterday."
+        requires_evidence_ids: [ev-router-fallbacks]
+      - {id: f-303, text: "Each task's tier comes from POLICY.md, and POLICY.md hasn't changed this week."}
+    disclosure:
+      - {fact_id: f-301, when_asked_about: [r60, release, deploy, fallback]}
+      - {fact_id: f-302, when_asked_about: [switch, switching, swapping, models, model]}
+      - {fact_id: f-303, when_asked_about: [tier, policy, POLICY.md]}
+    fallback_reply: "The plugin only routes. Which task, which time?"
+    suggested_questions:
+      - {text: "What did r60 change?", about: [r60]}
+      - {text: "Is the plugin switching sessions between models?", about: [switching]}
+      - {text: "Did any path's tier change?", about: [tier]}
+    card:
+      background: "Built Copperline's routing plugin for Pi and owns it. Four years on Dev Tooling."
+      responsibilities: ["the routing plugin and its config"]
+      saw:
+        - {at: "10:30", what: "Watched r60 roll out cleanly."}
+        - {at: "12:28", what: "Saw Sam's question about r60 in #agent-platform."}
+      knows:
+        - "Arjun Mehta ships plugin releases on the four-hour train."
+      normal:
+        - "The routing dashboard normally shows a handful of fallbacks a day, all after provider errors."
+      relationships:
+        - {person: maya, note: "Dev Tooling lead; runs Pi"}
+        - {person: grace, note: "FinOps"}
+
+evidence:
+  - id: ev-msg-grace
+    component_id: eng-chat
+    kind: message
+    title: "#agent-platform · Grace Liu"
+    available_from: {t_virtual_ms: 12000000}
+    generator:
+      name: message.text
+      params:
+        sender: "Grace Liu · FinOps"
+        text: "Our cost per Pi task has almost doubled since this morning. Same number of tasks, same models on the routing dashboard, and nobody says they switched anything. At this rate we're through today's budget by about 16:00."
+  - id: ev-msg-sam
+    component_id: eng-chat
+    kind: message
+    title: "#agent-platform · Sam Patel"
+    available_from: {t_virtual_ms: 12300000}
+    generator:
+      name: message.text
+      params:
+        sender: "Sam Patel · Payments"
+        text: "Every time you switch models the prompt cache starts again from nothing. The plugin had a release this morning, r60, about fallbacks. Bet it's bouncing sessions between models."
+  - id: ev-msg-grace-followup
+    component_id: eng-chat
+    kind: message
+    title: "#agent-platform · Grace Liu (follow-up)"
+    available_from: {after_beat: b-followup}
+    generator:
+      name: message.text
+      params:
+        sender: "Grace Liu · FinOps"
+        text: "Spend is still climbing. If it's the plugin, can we just switch routing off with the kill switch until it's fixed?"
+  - id: ev-chat-daily
+    component_id: eng-chat
+    kind: message
+    title: "#agent-platform · daily thread"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: chat.thread, params: {component_id: eng-chat, thread: daily}}
+  - id: ev-meter-cached
+    component_id: usage-meter
+    kind: metric
+    title: "Usage meter: cached share of prompt tokens"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: usage-meter, source: cached_share_bp}}
+  - id: ev-meter-spend
+    component_id: usage-meter
+    kind: metric
+    title: "Usage meter: spend today"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: usage-meter, source: spend_today}}
+  - id: ev-provider-all
+    component_id: llm-provider
+    kind: dashboard
+    title: "LLM vendor account: status and usage"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: llm-provider}}
+  - id: ev-runners
+    component_id: pi-sessions
+    kind: dashboard
+    title: "Pi runners"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: pi-sessions}}
+  - id: ev-runner-log
+    component_id: pi-sessions
+    kind: log
+    title: "Pi runner log"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: pi-sessions, source: runner_log}}
+  - id: ev-pi-session-log
+    component_id: pi-sessions
+    kind: log
+    title: "Pi session s-4471 (Payments): history events"
+    available_from: {t_virtual_ms: 2400000}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - "yesterday  s-4471  312 turns  history compactions: 1 (at 14:02, context 81% full)"
+          - "09:52:10  s-4471  context 41% full; compacting history"
+          - "09:52:12  s-4471  history replaced with summary (38 turns -> 1 block)"
+          - "10:07:45  s-4471  context 40% full; compacting history"
+          - "10:07:47  s-4471  history replaced with summary (29 turns -> 1 block)"
+          - "10:21:03  s-4471  context 42% full; compacting history"
+          - "10:21:05  s-4471  history replaced with summary (31 turns -> 1 block)"
+          - "...       s-4471  14 more compactions since 10:21"
+  - id: ev-pi-settings
+    component_id: pi-sessions
+    kind: table_sample
+    title: "Pi runner settings: v13 and v14"
+    available_from: {t_virtual_ms: 2400000}
+    generator:
+      name: static.table
+      params:
+        cols: [setting, v13, v14]
+        rows:
+          - [compaction_threshold, "80%", "40%"]
+          - [summary_model, small-1, small-1]
+          - [max_turns, "400", "400"]
+          - [tool_timeout_s, "120", "90"]
+          - [telemetry, "on", "on"]
+        note: "v14 rolled out to all runners at 09:40 by Maya Okafor; v13 ran from 11-24 to 12-08."
+  - id: ev-routing-all
+    component_id: route-plugin
+    kind: dashboard
+    title: "Routing plugin: decisions and counters"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: route-plugin}}
+  - id: ev-router-fallbacks
+    component_id: route-plugin
+    kind: metric
+    title: "Routing: fallbacks"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: route-plugin, source: fallbacks}}
+  - id: ev-deploy-r60
+    component_id: plugin-deploy
+    kind: audit_row
+    title: "Release notes: plugin and policy"
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [date, release, what, by]
+        rows:
+          - ["12-08 10:30", r60, "plugin: plan-path fallback goes to medium-1 instead of small-1", Arjun Mehta]
+          - ["12-04", r59, "plugin: log the chosen tier for every task", Daniel Brooks]
+          - ["11-27", r58, "POLICY.md: add the plan path", Arjun Mehta]
+          - ["11-20", r57, "plugin: retry a provider 5xx once", Daniel Brooks]
+        note: "Newest first."
+  - id: ev-kb-caching
+    component_id: kb
+    kind: log
+    title: "KB: platform notes on prompt caching"
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - "The vendor caches the start of each prompt for a few minutes."
+          - "A request whose opening text matches a recent request on the same model pays a tenth for the matched part."
+          - "A different model, a new system prompt or rewritten conversation history starts a new cache."
+          - "A normal day runs at about 70 percent of prompt tokens cached."
+  - id: ev-deploy-rollout
+    component_id: plugin-deploy
+    kind: dashboard
+    title: "Plugin and policy deploys: rollout view"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: plugin-deploy}}
+  - id: ev-flag
+    component_id: routing-kill-switch
+    kind: dashboard
+    title: "pi-routing-plugin flag"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: routing-kill-switch}}
+  - id: ev-kb-runbook
+    component_id: kb
+    kind: log
+    title: "KB: routing plugin runbook"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: kb.doc, params: {component_id: kb, doc_id: kb-routing-runbook}}
+  - id: ev-kb-owners
+    component_id: kb
+    kind: log
+    title: "KB: who owns what on the agent platform"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: kb.doc, params: {component_id: kb, doc_id: kb-owners}}
+  - id: ev-change-log
+    component_id: audit-log
+    kind: audit_row
+    title: "Agent platform change log"
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [time, component, change, by]
+        rows:
+          - ["10:30", route-plugin, "Plugin release r60 (plan-path fallback)", Arjun Mehta]
+          - ["09:40", pi-sessions, "Runner settings v14 rolled out to all runners", Maya Okafor]
+          - ["09:05", pi-sessions, "Weekly runner image refresh", Maya Okafor]
+        note: "Newest first."
+  - id: ev-audit
+    component_id: audit-log
+    kind: audit_row
+    title: "Routing audit log (latest 30)"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: audit.log, params: {component_id: audit-log, last: 30}}
+
+# No action effect in this engine's catalog targets a composed component (software/*), so this
+# scenario offers no executable actions.
+actions: []
