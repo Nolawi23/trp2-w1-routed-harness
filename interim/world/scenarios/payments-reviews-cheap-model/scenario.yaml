@@ -5,7 +5,7 @@
 # 15:00 (t=21_600_000). Nothing here names the answer: the sealed half holds the fault, the answer key
 # and the oracle.
 id: payments-reviews-cheap-model
-version: 1.0.0
+version: 1.1.0
 world: {id: software/copperline-agent-platform, version: 1.0.0}
 title: Payments reviews ran on the cheap model
 clock_origin: "2026-12-08T09:00:00Z"
@@ -328,6 +328,50 @@ evidence:
     title: "KB: routing plugin runbook"
     available_from: {t_virtual_ms: 0}
     generator: {name: kb.doc, params: {component_id: kb, doc_id: kb-routing-runbook}}
+  - id: ev-kb-harness-config
+    component_id: kb
+    kind: log
+    title: "KB: How Pi and Harbor read model and provider settings"
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: kb.doc
+      params:
+        component_id: kb
+        doc_id: kb-harness-config
+        title: "How Pi and Harbor read model and provider settings"
+        kind: note
+        owner: "Maya Okafor"
+        status: current
+        updated: "2026-12-03"
+        keywords: [pi, harbor, model, provider, settings, extensions]
+        lines:
+          - "Dev Tooling wiki, reference page. Copperline runs Pi for engineers and tries Pi configurations in Harbor before changing them. This page collects where model and provider settings come from. It is not a runbook."
+          - "Documented"
+          - "Pi extensions can set a session's model with pi.setModel, react to a model change through the model_select event, and inspect or change each request in before_provider_request, just before it is sent to the provider [1]."
+          - "Harbor's documentation lists the agents it ships pre-integrated [2]."
+          - "Observed (our harness notes: Harbor 0.28.0 source and an in-process run)"
+          - "Harbor maps the provider name google to gemini in its auth resolution (agent_auth_resolution.py:305-317). Pi 1.8.0 has no gemini provider."
+          - "When Harbor cannot parse a model name, parse_model_name returns (None, model_name) instead of failing. A google/<model> name then reaches Pi with no --provider and no API key forwarded, and Harbor builds the command without raising an error."
+          - "Sources"
+          - "[1] Pi extensions: https://docs.pi.dev/latest/extensions"
+          - "[2] Harbor pre-integrated agents: https://docs.harborframework.com/agents/pre-integrated-agents"
+  - id: ev-route-trace
+    component_id: route-plugin
+    kind: log
+    title: "Routing plugin: decision records (JSONL)"
+    available_from: {t_virtual_ms: 13800000}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - '{"ts":"2026-12-08T09:52:14","task":"PAY-2284/review","engine":{"suggest":"large-1","conf":0.81},"rule":"path-floor","model":"large-1","tier":3,"stay_switch":{"stay_usd":0.0142,"switch_usd":0.0142},"usage":{"input":6080,"cached":4260,"output":531}}'
+          - '{"ts":"2026-12-08T10:05:41","task":"PAY-2285/plan","engine":{"suggest":"medium-1","conf":0.62},"rule":"path-floor","model":"large-1","tier":3,"stay_switch":{"stay_usd":0.0142,"switch_usd":0.0068},"usage":{"input":5940,"cached":4150,"output":498}}'
+          - '{"ts":"2026-12-08T11:31:20","task":"WEB-1408/plan","engine":{"suggest":"medium-1","conf":0.71},"rule":"default","model":"small-1","tier":1,"stay_switch":{"stay_usd":0.0012,"switch_usd":0.0068},"usage":{"input":6010,"cached":4210,"output":512}}'
+          - '{"ts":"2026-12-08T11:40:07","task":"PAY-2291/review","engine":{"suggest":"small-1","conf":0.93},"rule":"default","model":"small-1","tier":1,"stay_switch":{"stay_usd":0.0012,"switch_usd":0.0012},"usage":{"input":5870,"cached":4110,"output":466}}'
+          - '{"ts":"2026-12-08T12:12:35","task":"OPS-771/summarize","engine":{"suggest":"small-1","conf":0.88},"rule":"default","model":"small-1","tier":1,"stay_switch":{"stay_usd":0.0012,"switch_usd":0.0012},"usage":{"input":6150,"cached":4300,"output":540}}'
+          - '{"ts":"2026-12-08T12:31:09","task":"PAY-2288/review","engine":{"suggest":"large-1","conf":0.84},"rule":"default","model":"small-1","tier":1,"stay_switch":{"stay_usd":0.0012,"switch_usd":0.0255},"usage":{"input":6040,"cached":4230,"output":507}}'
+          - '{"ts":"2026-12-08T12:41:52","task":"PAY-2290/plan","engine":{"suggest":"large-1","conf":0.88},"rule":"default","model":"small-1","tier":1,"stay_switch":{"stay_usd":0.0012,"switch_usd":0.0255},"usage":{"input":6110,"cached":4280,"output":525}}'
+        note: "Exported at 12:50 from the plugin's decision log, one record per line (sample). engine is the plugin's shadow difficulty estimate: logged for comparison, it does not choose the model. stay_switch prices the next call in USD on the session's current model with a warm cache (stay) against the engine's suggestion with a cold cache (switch). usage is what the provider reported for the call, in tokens."
   - id: ev-change-log
     component_id: audit-log
     kind: audit_row

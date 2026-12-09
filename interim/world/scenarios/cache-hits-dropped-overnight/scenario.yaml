@@ -4,7 +4,7 @@
 # FinOps reports at 09:10; the solver is paged at 09:30 (t=12_600_000); a follow-up arrives at 10:15;
 # the run ends at 11:30 (t=19_800_000). Nothing here names the answer.
 id: cache-hits-dropped-overnight
-version: 1.0.0
+version: 1.1.0
 world: {id: software/copperline-agent-platform, version: 1.0.0}
 title: Cache hit rate dropped to zero overnight
 clock_origin: "2026-12-08T06:00:00Z"
@@ -325,6 +325,54 @@ evidence:
     title: "KB: who owns what on the agent platform"
     available_from: {t_virtual_ms: 0}
     generator: {name: kb.doc, params: {component_id: kb, doc_id: kb-owners}}
+  - id: ev-kb-provider-caching
+    component_id: kb
+    kind: log
+    title: "KB: How LLM providers report and price cached tokens"
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: kb.doc
+      params:
+        component_id: kb
+        doc_id: kb-provider-caching
+        title: "How LLM providers report and price cached tokens"
+        kind: note
+        owner: "Leila Haddad"
+        status: current
+        updated: "2026-12-02"
+        keywords: [cache, cached, tokens, pricing, usage, provider]
+        lines:
+          - "Platform team wiki, reference page. How LLM providers report and price cached prompt tokens, for anyone reading usage or cost numbers. It is not a runbook."
+          - "Documented"
+          - "Anthropic reports cache reads as cache_read_input_tokens and cache writes as cache_creation_input_tokens. Cache reads cost 0.1x the base input price on most models (0.05x on Claude Opus 5.5 and Sonnet 5.5) [1]."
+          - "OpenAI's Responses API reports cached tokens as usage.input_tokens_details.cached_tokens [2]."
+          - "Google Gemini returns cache hits in the response's usage metadata [3], in the field cachedContentTokenCount [4]."
+          - "Google's Gemini API pricing page lists gemini-3.5-flash-lite at $0.30 input and $0.03 cached input per million tokens, with context caching not available on the free tier."
+          - "Our vendor account's cached price (a tenth of input) matches Anthropic's standard 0.1x cache-read price and that Flash-Lite ratio."
+          - "Observed (our harness: Harbor 0.28.0, Pi 1.8.0, task swe-rebench/macbre__sql-metadata-553, agent/pi.txt)"
+          - "Pi records usage per call as input, output, cacheRead, cacheWrite."
+          - "Sources"
+          - "[1] Anthropic prompt caching: https://platform.claude.com/en/docs/build-with-claude/prompt-caching"
+          - "[2] OpenAI prompt caching: https://developers.openai.com/api/docs/guides/prompt-caching.md"
+          - "[3] Gemini API context caching: https://ai.google.dev/gemini-api/docs/generate-content/caching"
+          - "[4] Vertex AI context cache overview: https://cloud.google.com/vertex-ai/generative-ai/docs/context-cache/context-cache-overview"
+  - id: ev-route-trace
+    component_id: route-plugin
+    kind: log
+    title: "Routing plugin: decision records (JSONL)"
+    available_from: {t_virtual_ms: 12000000}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - '{"ts":"2026-12-08T06:12:40","task":"OPS-760/summarize","engine":{"suggest":"small-1","conf":0.90},"rule":"default","model":"small-1","tier":1,"stay_switch":{"stay_usd":0.0012,"switch_usd":0.0012},"usage":{"input":6020,"cached":4210,"output":508}}'
+          - '{"ts":"2026-12-08T06:24:05","task":"PAY-2279/review","engine":{"suggest":"large-1","conf":0.79},"rule":"path-floor","model":"large-1","tier":3,"stay_switch":{"stay_usd":0.0142,"switch_usd":0.0142},"usage":{"input":5980,"cached":4190,"output":522}}'
+          - '{"ts":"2026-12-08T06:41:17","task":"WEB-1399/plan","engine":{"suggest":"medium-1","conf":0.64},"rule":"path-floor","model":"large-1","tier":3,"stay_switch":{"stay_usd":0.0142,"switch_usd":0.0068},"usage":{"input":6050,"cached":0,"output":497}}'
+          - '{"ts":"2026-12-08T07:58:33","task":"OPS-762/summarize","engine":{"suggest":"small-1","conf":0.91},"rule":"default","model":"small-1","tier":1,"stay_switch":{"stay_usd":0.0021,"switch_usd":0.0021},"usage":{"input":5910,"cached":0,"output":489}}'
+          - '{"ts":"2026-12-08T08:22:10","task":"PAY-2281/review","engine":{"suggest":"large-1","conf":0.82},"rule":"path-floor","model":"large-1","tier":3,"stay_switch":{"stay_usd":0.0255,"switch_usd":0.0255},"usage":{"input":6090,"cached":0,"output":534}}'
+          - '{"ts":"2026-12-08T09:05:48","task":"WEB-1402/plan","engine":{"suggest":"medium-1","conf":0.60},"rule":"path-floor","model":"large-1","tier":3,"stay_switch":{"stay_usd":0.0255,"switch_usd":0.0068},"usage":{"input":6010,"cached":0,"output":515}}'
+          - '{"ts":"2026-12-08T09:14:02","task":"PAY-2283/review","engine":{"suggest":"large-1","conf":0.85},"rule":"path-floor","model":"large-1","tier":3,"stay_switch":{"stay_usd":0.0255,"switch_usd":0.0255},"usage":{"input":5960,"cached":0,"output":528}}'
+        note: "Exported at 09:20 from the plugin's decision log, one record per line (sample). engine is the plugin's shadow difficulty estimate: logged for comparison, it does not choose the model. stay_switch prices the next call in USD: on the session's current model, using the cached share in the latest usage report (stay), against the engine's suggestion with a cold cache (switch). usage is what the plugin recorded from the provider's response, in tokens."
   - id: ev-change-log
     component_id: audit-log
     kind: audit_row

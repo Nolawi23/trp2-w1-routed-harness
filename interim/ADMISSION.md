@@ -7,7 +7,9 @@ handle to every id). Source: `interim/world/world.validated.json`. World hash
 
 Project checklist (`project_status`): `world.compiles`, `world.in_domain` (software),
 `world.has_observability` (audit-log), `world.min_components` (9 of 6) and `scenarios.sealed_complete`
-are green. `scenarios.min_admitted` needs 3 admitted scenarios. Nothing has been submitted.
+are green, and `scenarios.min_admitted` is green (3 of 3 admitted). Submitted once (attempt 1,
+2026-12-09, graded 37: realism 20, "no evidence from kb, web"); one attempt left. Version 1.1.0 of each
+scenario (below) answers that.
 
 ## Engine admission (Import & check that counts: `project_scenario_check`)
 
@@ -17,11 +19,22 @@ sealed halves stay in the git-ignored `interim/sealed/`.
 
 | Scenario | Stored id (after the handle prefix) | Saved hash | Compile warnings | Admission job | Result |
 |---|---|---|---|---|---|
-| A · Payments reviews ran on the cheap model | `payments-reviews-cheap-model` | `sha256:5888ffa34641a681ed6a3f8681cd54d6ed7fd5a5a6f2f4117ec21645503f3b8e` | none | `b3eee37b-8c2b-47c7-ab1e-a0aea5dc8e1b` | **admitted** (passed, 0 failed checks, attempt 1) |
-| B · Cache hit rate dropped to zero overnight | `cache-hits-dropped-overnight` | `sha256:daf171928622c21a5cc752d186cef7aa250e61fcf76f5a854427ca62e4c138f9` | none | `49b7f5a1-f56b-4bb7-a709-e7a1ef33b3e4` | **admitted** (passed, 0 failed checks, attempt 1) |
-| C · Plugin release passed its health check | `plugin-release-passed-healthcheck` | `sha256:1404a7bf0abf54277f08924534ca3f0b8467694a122a64f5873586560dc37cf8` | none | `bdfc1a75-3c90-45f4-9242-1d393a3042aa` | **admitted** (passed, 0 failed checks, attempt 1) |
+| A · Payments reviews ran on the cheap model (1.1.0) | `payments-reviews-cheap-model` | `sha256:456d5ab9945021efd63ce499e43ec1ba562dcf6f2f480402b6eb4ea9fc15dca9` | none | `ae54fc71-ee74-435e-8eb6-fdc97f632648` | **admitted** (passed, 0 failed checks, attempt 1) |
+| B · Cache hit rate dropped to zero overnight (1.1.0) | `cache-hits-dropped-overnight` | `sha256:69419209997becfe6118413bf42a2239af34b8d0c09d325ee7edd3ac02fb8bcc` | none | `6ac962d5-ba02-4f2d-a7f4-b24f93b16b13` | **admitted** (passed, 0 failed checks, attempt 1) |
+| C · Plugin release passed its health check (1.1.0) | `plugin-release-passed-healthcheck` | `sha256:dadbbbbb7f4f860290cdabe3ac8015772feade0114defcf9b9c485c828182716` | none | `22051e60-bbc0-480a-824d-bc6dd11581a9` | **admitted** (passed, 0 failed checks, attempt 1) |
 | C (old draft, replaced) · 429s as soon as runs go parallel | `parallel-runs-hit-429s` | `sha256:211802e32f47b09320944a5f255ab29445d6840d16ea86ea27492057c86ad2e3` | `root_cause_on_component_unchecked` | none (failed the static stage before queueing) | **not admitted**: `noop_no_drift` / `no_symptom_checks` ("the answer key has no fix checks to observe drift") |
 | D · Cost per task doubled but nobody switched | `cost-per-task-doubled` | not saved (the world has no action that repairs it) | | | |
+
+Version 1.1.0 (2026-12-09) adds two public evidence items to each of A, B and C and changes nothing else
+(sealed halves, faults, actions and fix checks are unchanged; no world change): a Copperline wiki page
+planted with `kb.doc` (`kb-harness-config`, `kb-provider-caching`, `kb-plugin-releases`) that ends with
+its Sources, and the routing plugin's decision records as JSONL (`ev-route-trace`). The 1.0.0 versions
+graded in attempt 1 were A `sha256:5888ffa34641a681ed6a3f8681cd54d6ed7fd5a5a6f2f4117ec21645503f3b8e`
+(job `b3eee37b-8c2b-47c7-ab1e-a0aea5dc8e1b`), B
+`sha256:daf171928622c21a5cc752d186cef7aa250e61fcf76f5a854427ca62e4c138f9` (job
+`49b7f5a1-f56b-4bb7-a709-e7a1ef33b3e4`) and C
+`sha256:1404a7bf0abf54277f08924534ca3f0b8467694a122a64f5873586560dc37cf8` (job
+`bdfc1a75-3c90-45f4-9242-1d393a3042aa`), all admitted.
 
 ## Engine syntax (learned from the engine's compile errors, 2026-12-09)
 

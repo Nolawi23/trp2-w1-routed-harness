@@ -22,3 +22,6 @@ interim/upload/
 
 # Sim Hours scenarios: sealed halves, rubrics and design briefs hold the answers (never committed)
 interim/sealed/
+
+# Byte-exact copies of the admitted scenario bundles, sealed halves included (never committed)
+interim/backup-admitted/

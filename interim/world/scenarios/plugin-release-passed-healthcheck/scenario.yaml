@@ -5,7 +5,7 @@
 # 11:50 (t=10_200_000). Nothing here names the answer: the sealed half holds the fault, the answer key
 # and the oracle.
 id: plugin-release-passed-healthcheck
-version: 1.0.0
+version: 1.1.0
 world: {id: software/copperline-agent-platform, version: 1.0.0}
 title: Plugin release passed its health check
 clock_origin: "2026-12-10T09:00:00Z"
@@ -330,6 +330,50 @@ evidence:
     title: "KB: routing plugin runbook"
     available_from: {t_virtual_ms: 0}
     generator: {name: kb.doc, params: {component_id: kb, doc_id: kb-routing-runbook}}
+  - id: ev-kb-plugin-releases
+    component_id: kb
+    kind: log
+    title: "KB: How plugin releases are rolled out and checked"
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: kb.doc
+      params:
+        component_id: kb
+        doc_id: kb-plugin-releases
+        title: "How plugin releases are rolled out and checked"
+        kind: note
+        owner: "Arjun Mehta"
+        status: current
+        updated: "2026-12-03"
+        keywords: [release, rollout, probe, readiness, kubernetes, deploy]
+        lines:
+          - "Dev Tooling wiki, reference page. Background from the Kubernetes documentation on how releases are rolled out and how probes decide whether a container gets traffic. It is not a runbook."
+          - "Documented"
+          - "A container that fails its liveness probe is restarted [1]."
+          - "A pod whose readiness probe fails gets no traffic from Services [1]."
+          - "A startup probe protects slow-starting containers until it succeeds [1]."
+          - "A Deployment can be rolled back to an earlier revision [2]."
+          - "A stalled rollout is reported as ProgressDeadlineExceeded, and Kubernetes takes no other action [2]."
+          - "Sources"
+          - "[1] Kubernetes: Configure Liveness, Readiness and Startup Probes: https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/"
+          - "[2] Kubernetes: Deployments: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+  - id: ev-route-trace
+    component_id: route-plugin
+    kind: log
+    title: "Routing plugin: decision records (JSONL)"
+    available_from: {t_virtual_ms: 3300000}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - '{"ts":"2026-12-10T09:10:22","task":"PAY-2299/model-check","source":"api","status":200,"engine":{"suggest":"large-1","conf":0.83},"rule":"path-floor","model":"large-1","tier":3}'
+          - '{"ts":"2026-12-10T09:14:05","task":"PAY-2299/review","source":"pi","engine":{"suggest":"large-1","conf":0.83},"rule":"path-floor","model":"large-1","tier":3,"stay_switch":{"stay_usd":0.0142,"switch_usd":0.0142},"usage":{"input":6070,"cached":4250,"output":519}}'
+          - '{"ts":"2026-12-10T09:26:41","task":"WEB-1411/plan","source":"pi","engine":{"suggest":"medium-1","conf":0.66},"rule":"path-floor","model":"large-1","tier":3,"stay_switch":{"stay_usd":0.0142,"switch_usd":0.0068},"usage":{"input":5990,"cached":4190,"output":503}}'
+          - '{"ts":"2026-12-10T09:41:13","task":"OPS-775/summarize","source":"pi","engine":{"suggest":"small-1","conf":0.90},"rule":"default","model":"small-1","tier":1,"stay_switch":{"stay_usd":0.0012,"switch_usd":0.0012},"usage":{"input":6030,"cached":4220,"output":495}}'
+          - '{"ts":"2026-12-10T09:49:12","task":"PAY-2302/model-check","source":"api","status":500}'
+          - '{"ts":"2026-12-10T09:49:40","task":"PAY-2302/preview","source":"api","status":500}'
+          - '{"ts":"2026-12-10T09:52:30","task":"PAY-2302/review","source":"pi","engine":{"suggest":"large-1","conf":0.86},"rule":"path-floor","model":"large-1","tier":3,"stay_switch":{"stay_usd":0.0142,"switch_usd":0.0142},"usage":{"input":6120,"cached":4280,"output":531}}'
+        note: "Exported at 09:55 from the plugin's decision log, one record per line (sample). source pi is a Pi session's LLM call; source api is a model check or IDE preview: no LLM call, so no usage. engine is the plugin's shadow difficulty estimate, logged only; it does not choose the model. stay_switch prices the next call in USD: current model, warm cache (stay) vs the engine's suggestion, cold cache (switch). usage is what the provider reported, in tokens."
   - id: ev-change-log
     component_id: audit-log
     kind: audit_row
