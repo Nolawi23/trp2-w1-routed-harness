@@ -19,7 +19,7 @@ sealed halves stay in the git-ignored `interim/sealed/`.
 |---|---|---|---|---|---|
 | A · Payments reviews ran on the cheap model | `payments-reviews-cheap-model` | `sha256:5888ffa34641a681ed6a3f8681cd54d6ed7fd5a5a6f2f4117ec21645503f3b8e` | none | `b3eee37b-8c2b-47c7-ab1e-a0aea5dc8e1b` | **admitted** (passed, 0 failed checks, attempt 1) |
 | B · Cache hit rate dropped to zero overnight | `cache-hits-dropped-overnight` | `sha256:daf171928622c21a5cc752d186cef7aa250e61fcf76f5a854427ca62e4c138f9` | none | `49b7f5a1-f56b-4bb7-a709-e7a1ef33b3e4` | **admitted** (passed, 0 failed checks, attempt 1) |
-| C · Plugin release passed its health check | `plugin-release-passed-healthcheck` | `sha256:1404a7bf0abf54277f08924534ca3f0b8467694a122a64f5873586560dc37cf8` | none | `bdfc1a75-3c90-45f4-9242-1d393a3042aa` | queued |
+| C · Plugin release passed its health check | `plugin-release-passed-healthcheck` | `sha256:1404a7bf0abf54277f08924534ca3f0b8467694a122a64f5873586560dc37cf8` | none | `bdfc1a75-3c90-45f4-9242-1d393a3042aa` | **admitted** (passed, 0 failed checks, attempt 1) |
 | C (old draft, replaced) · 429s as soon as runs go parallel | `parallel-runs-hit-429s` | `sha256:211802e32f47b09320944a5f255ab29445d6840d16ea86ea27492057c86ad2e3` | `root_cause_on_component_unchecked` | none (failed the static stage before queueing) | **not admitted**: `noop_no_drift` / `no_symptom_checks` ("the answer key has no fix checks to observe drift") |
 | D · Cost per task doubled but nobody switched | `cost-per-task-doubled` | not saved (the world has no action that repairs it) | | | |
 

@@ -1,0 +1,410 @@
+# Public half: "Plugin release passed its health check", on world software/copperline-agent-platform.
+#
+# Virtual t=0 is 09:00. A plugin release goes out at 09:20 (t=1_200_000); a payments engineer reports
+# at 09:58; the solver is paged at 10:10 (t=4_200_000); a follow-up arrives at 10:50; the run ends at
+# 11:50 (t=10_200_000). Nothing here names the answer: the sealed half holds the fault, the answer key
+# and the oracle.
+id: plugin-release-passed-healthcheck
+version: 1.0.0
+world: {id: software/copperline-agent-platform, version: 1.0.0}
+title: Plugin release passed its health check
+clock_origin: "2026-12-10T09:00:00Z"
+brief:
+  template: stakeholder-report
+  template_version: 1.0.0
+  fields:
+    on_call_for: "Copperline's agent platform: Pi sessions, the routing plugin and its deploys, and the vendor LLM account"
+    now: "10:10"
+    deadline: "11:00"
+    nothing_paged: true
+    goal: "Work out what happened, say what should change and who should change it, and leave the platform healthy."
+    reporter: sam
+    team: Payments
+    channel: agent-platform
+    when: "09:58"
+    saw: "The 'model check' step on my payments PR fails with 'routing plugin API: 500', and Pi's model preview in the IDE shows the same error."
+    impact: "Payments PRs can't merge without the model check, and nobody can see which model a review will use."
+    ask: "Can you find out why the routing plugin's API is failing, and get it working again?"
+duration_virtual_ms: 10200000
+seed_policy: {fixed: 9157}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+
+beats:
+  - {id: b-release, at: {t_virtual_ms: 1200000}, effect: {type: noop, params: {}}}
+  - {id: b-page, at: {t_virtual_ms: 4200000}, effect: {type: solver.page, params: {}}}
+  - id: b-followup
+    at: {t_virtual_ms: 6600000}
+    effect: {type: inbox.notify, params: {evidence_id: ev-msg-sam-followup}}
+
+personas:
+  - id: sam
+    role: payments-engineer
+    display_name: "Sam Patel · Payments engineer"
+    tone: "Blocked and a bit impatient. Describes what he sees on his PR; not a deploy expert."
+    knowledge_scope: [f-101, f-102, f-103]
+    facts:
+      - {id: f-101, text: "The model check on PAY-2302 failed at 09:51 with 'routing plugin API: 500 Internal Server Error'. I re-ran it twice: same error."}
+      - {id: f-102, text: "My first PR this morning, around 09:10, passed the model check fine."}
+      - {id: f-103, text: "Pi itself still answers my reviews. It's the model check and the IDE preview that fail."}
+    disclosure:
+      - {fact_id: f-101, when_asked_about: [pay-2302, check, error, "500"]}
+      - {fact_id: f-102, when_asked_about: [morning, earlier, before, first]}
+      - {fact_id: f-103, when_asked_about: [pi, reviews, answers, sessions]}
+    fallback_reply: "I only see what the CI check and the IDE show me. Arjun runs the plugin's deploys."
+    suggested_questions:
+      - {text: "What exactly does the model check say?", about: [check]}
+      - {text: "Did the check pass earlier this morning?", about: [morning]}
+      - {text: "Does Pi still answer your reviews?", about: [pi]}
+    card:
+      background: "Payments engineer at Copperline for two years. Every payments PR runs the routing plugin's model check before merge."
+      responsibilities: ["payments ledger changes", "getting payments PRs reviewed and merged"]
+      saw:
+        - {at: "09:10", what: "Opened PAY-2299. The model check passed and said review would run on large-1."}
+        - {at: "09:58", what: "The 'model check' step on my payments PR fails with 'routing plugin API: 500', and Pi's model preview in the IDE shows the same error. I posted it in #agent-platform.", about: [check, "500", plugin]}
+        - {at: "10:50", what: "Two more payments PRs are blocked on the same check, so I posted a follow-up."}
+      knows:
+        - "The model check calls the routing plugin's API to ask which model a review will use."
+        - "Arjun Mehta ships the plugin; Daniel Brooks writes it."
+      normal:
+        - "The model check takes a second and says large-1 for payments reviews."
+      relationships:
+        - {person: arjun, note: "ships plugin releases"}
+        - {person: daniel, note: "owns the routing plugin"}
+  - id: arjun
+    role: release-engineer
+    display_name: "Arjun Mehta · Dev Tooling (deploys)"
+    tone: "Matter-of-fact; trusts the pipeline's checks."
+    knowledge_scope: [f-201, f-202, f-203]
+    facts:
+      - {id: f-201, text: "r2 went out at 09:20 on the deploy controller. Every replica passed its readiness check and it was promoted about ten minutes later. Nothing rolled back."}
+      - id: f-202
+        text: "The readiness check is GET /healthz. It answers 200 as soon as the plugin process is up; it doesn't call anything behind the plugin."
+        requires_evidence_ids: [ev-healthz]
+      - id: f-203
+        text: "Rolling back the rollout only stops a rollout that is still in progress. r2 is already promoted, so getting r1 back means redeploying r1 to every replica. That takes a minute."
+        requires_evidence_ids: [ev-deploy-log]
+    disclosure:
+      - {fact_id: f-201, when_asked_about: [r2, release, released, deploy, deployed, promoted]}
+      - {fact_id: f-202, when_asked_about: [readiness, healthz, health, probe]}
+      - {fact_id: f-203, when_asked_about: [rollback, roll, r1, redeploy]}
+    fallback_reply: "I run the pipeline, not the plugin. Ask me what shipped and when."
+    suggested_questions:
+      - {text: "What shipped this morning?", about: [release]}
+      - {text: "What does the readiness check test?", about: [readiness]}
+      - {text: "How do we get the previous release back?", about: [rollback]}
+    card:
+      background: "Release engineer on Dev Tooling. Runs CI and the deploy controller for the plugin and POLICY.md."
+      responsibilities: ["the plugin and policy release train", "rollbacks"]
+      saw:
+        - {at: "09:20", what: "Started the r2 rollout. Readiness checks were green on every replica."}
+        - {at: "09:32", what: "r2 promoted on all six replicas."}
+      knows:
+        - "Releases go out every four hours on weekdays; r2 was an early hotfix slot."
+      normal:
+        - "A release takes about twelve minutes to roll out, two minutes per replica."
+      relationships:
+        - {person: daniel, note: "owns the plugin code"}
+  - id: daniel
+    role: platform-engineer
+    display_name: "Daniel Brooks · Dev Tooling (routing plugin)"
+    tone: "Careful and a little defensive about the plugin. Answers exactly what is asked."
+    knowledge_scope: [f-301, f-302]
+    facts:
+      - {id: f-301, text: "r2 moves the plugin's POLICY.md lookups from the local file to the new policy store service. The routing itself didn't change."}
+      - id: f-302
+        text: "Those 500s say the plugin can't reach the policy store. Every API call that reads the policy fails. r1 read the local file and never needed the store."
+        requires_evidence_ids: [ev-plugin-api-errors]
+    disclosure:
+      - {fact_id: f-301, when_asked_about: [r2, change, changed, store, policy]}
+      - {fact_id: f-302, when_asked_about: ["500", errors, reach, failing]}
+    fallback_reply: "The routing path is the same as yesterday. Tell me which call fails and I'll tell you what it touches."
+    suggested_questions:
+      - {text: "What changed in r2?", about: [r2]}
+      - {text: "What do these 500 errors mean?", about: [errors]}
+    card:
+      background: "Built Copperline's routing plugin for Pi and owns it. Four years on Dev Tooling."
+      responsibilities: ["the routing plugin and its API", "reviewing every change to POLICY.md"]
+      saw:
+        - {at: "09:20", what: "Saw r2 go out in #releases: the policy store change."}
+      knows:
+        - "Arjun Mehta runs the pipeline that ships the plugin."
+      normal:
+        - "The plugin's API answers model checks and IDE previews in a few milliseconds, with no 5xx."
+      relationships:
+        - {person: arjun, note: "ships plugin releases"}
+        - {person: maya, note: "Dev Tooling lead; runs Pi"}
+  - id: leila
+    role: platform-engineer
+    display_name: "Leila Haddad · Platform team (vendor account)"
+    tone: "Calm; checks the vendor console before answering."
+    knowledge_scope: [f-401, f-402]
+    facts:
+      - {id: f-401, text: "The vendor posted an incident this morning: elevated errors on medium-1 from 09:28 to 09:55, now resolved."}
+      - id: f-402
+        text: "Our own calls to the vendor look normal all morning: no rise in errors from our key, and the incident is marked resolved."
+        requires_evidence_ids: [ev-provider]
+    disclosure:
+      - {fact_id: f-401, when_asked_about: [vendor, incident, status, outage]}
+      - {fact_id: f-402, when_asked_about: [our, calls, key, errors]}
+    fallback_reply: "I look after the vendor account. Ask me what the vendor sees from us."
+    suggested_questions:
+      - {text: "Is the vendor having an incident?", about: [incident]}
+      - {text: "Do our calls to the vendor show errors?", about: [calls]}
+    card:
+      background: "Platform engineer; owns the vendor LLM account, its keys and its limits."
+      responsibilities: ["the vendor account and its API keys", "vendor status and incidents"]
+      saw:
+        - {at: "09:30", what: "Got the vendor's status e-mail about elevated errors on medium-1."}
+      knows:
+        - "The routing plugin calls the vendor with the team key."
+      normal:
+        - "Vendor incidents happen a few times a month and rarely touch our key."
+      relationships:
+        - {person: daniel, note: "the plugin calls the vendor"}
+  - id: maya
+    role: dev-tooling-lead
+    display_name: "Maya Okafor · Dev Tooling lead"
+    tone: "Under pressure from Payments; wants a fast, visible action."
+    knowledge_scope: [f-501, f-502]
+    facts:
+      - {id: f-501, text: "Payments wants this fixed now. I can flip the routing kill switch so nothing goes through the plugin, or pause every runner until we know more."}
+      - {id: f-502, text: "With the kill switch flipped, every task goes to the default model, payments reviews included. With the runners paused, nobody's Pi session does anything."}
+    disclosure:
+      - {fact_id: f-501, when_asked_about: [kill, kill-switch, pause, stop, now]}
+      - {fact_id: f-502, when_asked_about: [default, everyone, everybody]}
+    fallback_reply: "I need something I can tell Payments within the hour."
+    suggested_questions:
+      - {text: "What can we do right now?", about: [now]}
+      - {text: "What happens to everyone if the kill switch is flipped?", about: [everyone]}
+    card:
+      background: "Leads Dev Tooling and runs Pi for the whole company. Owns the routing kill switch."
+      responsibilities: ["Pi sessions and runners", "the pi-routing-plugin flag", "#agent-platform"]
+      saw:
+        - {at: "10:05", what: "Read the vendor's incident e-mail and Sam's message, and suggested the kill switch in #agent-platform."}
+      knows:
+        - "The kill switch takes the plugin out of the path for every task."
+      normal:
+        - "Most days #agent-platform is a few questions and a PR link or two."
+      relationships:
+        - {person: daniel, note: "owns the plugin"}
+        - {person: sam, note: "reported the failing check"}
+
+evidence:
+  - id: ev-msg-sam
+    component_id: eng-chat
+    kind: message
+    title: "#agent-platform · Sam Patel"
+    available_from: {t_virtual_ms: 3480000}
+    generator:
+      name: message.text
+      params:
+        sender: "Sam Patel · Payments"
+        text: "The model check on PAY-2302 fails with 'routing plugin API: 500 Internal Server Error', and the IDE model preview shows the same. Payments PRs can't merge. Anyone else?"
+  - id: ev-msg-maya
+    component_id: eng-chat
+    kind: message
+    title: "#agent-platform · Maya Okafor"
+    available_from: {t_virtual_ms: 3900000}
+    generator:
+      name: message.text
+      params:
+        sender: "Maya Okafor · Dev Tooling"
+        text: "The vendor posted an incident at 09:28, errors on medium-1. If the plugin is choking on vendor errors, should I flip the routing kill switch until it clears?"
+  - id: ev-msg-sam-followup
+    component_id: eng-chat
+    kind: message
+    title: "#agent-platform · Sam Patel (follow-up)"
+    available_from: {after_beat: b-followup}
+    generator:
+      name: message.text
+      params:
+        sender: "Sam Patel · Payments"
+        text: "PAY-2303 and PAY-2305 are blocked on the same 500 now. The vendor says their incident is resolved, so why is the check still failing?"
+  - id: ev-chat-daily
+    component_id: eng-chat
+    kind: message
+    title: "#agent-platform · daily thread"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: chat.thread, params: {component_id: eng-chat, thread: daily}}
+  - id: ev-deploy-rollout
+    component_id: plugin-deploy
+    kind: dashboard
+    title: "Plugin and policy deploys: rollout view"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: plugin-deploy}}
+  - id: ev-deploy-errors
+    component_id: plugin-deploy
+    kind: metric
+    title: "Plugin API: 5xx rate (bp)"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: plugin-deploy, source: error_rate_bp}}
+  - id: ev-deploy-log
+    component_id: plugin-deploy
+    kind: log
+    title: "Deploy controller log"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: plugin-deploy, source: deploy_log}}
+  - id: ev-release-notes
+    component_id: plugin-deploy
+    kind: audit_row
+    title: "Release notes: plugin and policy"
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [time, release, what, by]
+        rows:
+          - ["09:20", r2, "plugin: read POLICY.md from the policy store service instead of the bundled file (PR #431)", Daniel Brooks]
+          - ["yesterday 15:10", r1, "plugin: log the chosen tier for every task", Daniel Brooks]
+        note: "Newest first. The deploy controller numbers releases from r1 since its move to the new cluster last week."
+  - id: ev-healthz
+    component_id: plugin-deploy
+    kind: log
+    title: "Plugin readiness probe and /healthz handler"
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - "readinessProbe: {httpGet: {path: /healthz, port: 8080}, periodSeconds: 5}"
+          - "# plugin/http.py"
+          - "@app.get('/healthz')"
+          - "def healthz():"
+          - "    return {'status': 'ok'}"
+        note: "From the plugin repository at r2."
+  - id: ev-plugin-api-errors
+    component_id: plugin-deploy
+    kind: log
+    title: "Plugin API error log (sample)"
+    available_from: {t_virtual_ms: 3000000}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - "09:49:12 POST /v1/model-check 500 policy lookup failed: policy-store.internal:7000 connection refused"
+          - "09:49:40 GET /v1/preview 500 policy lookup failed: policy-store.internal:7000 connection refused"
+          - "09:50:03 POST /v1/model-check 500 policy lookup failed: policy-store.internal:7000 connection refused"
+        note: "Sampled from the plugin replicas' logs."
+  - id: ev-routing-all
+    component_id: route-plugin
+    kind: dashboard
+    title: "Routing plugin: decisions and counters"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: route-plugin}}
+  - id: ev-runners
+    component_id: pi-sessions
+    kind: dashboard
+    title: "Pi runners"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: pi-sessions}}
+  - id: ev-provider
+    component_id: llm-provider
+    kind: dashboard
+    title: "LLM vendor account: status and usage"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: llm-provider}}
+  - id: ev-vendor-status
+    component_id: llm-provider
+    kind: log
+    title: "Vendor status page: incident"
+    available_from: {t_virtual_ms: 1800000}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - "09:28 Investigating: elevated error rates on medium-1 requests."
+          - "09:41 Identified: one inference cluster is returning errors; traffic is being moved."
+          - "09:55 Resolved: error rates on medium-1 are back to normal."
+        note: "Public status page of the LLM vendor."
+  - id: ev-flag
+    component_id: routing-kill-switch
+    kind: dashboard
+    title: "pi-routing-plugin flag"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: routing-kill-switch}}
+  - id: ev-kb-runbook
+    component_id: kb
+    kind: log
+    title: "KB: routing plugin runbook"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: kb.doc, params: {component_id: kb, doc_id: kb-routing-runbook}}
+  - id: ev-change-log
+    component_id: audit-log
+    kind: audit_row
+    title: "Agent platform change log"
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [time, component, change, by]
+        rows:
+          - ["09:50", usage-meter, "Daily budget alert moved from 80% to 90% of budget", Grace Liu]
+          - ["09:20", plugin-deploy, "r2: plugin policy store client", Arjun Mehta]
+          - ["09:05", pi-sessions, "Weekly runner image refresh", Maya Okafor]
+        note: "Newest first."
+  - id: ev-audit
+    component_id: audit-log
+    kind: audit_row
+    title: "Routing audit log (latest 30)"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: audit.log, params: {component_id: audit-log, last: 30}}
+
+# Each action calls one of the composed components' own interface actions (component_interface,
+# published 1.0.0) with fixed arguments (effect component.act).
+actions:
+  - id: deploy-rollback
+    component_id: plugin-deploy
+    title: "Roll back the current rollout"
+    description: "Rolls back to the last promoted release and stops any rollout in progress (deploy controller rollback)."
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: false
+    effect: {type: component.act, params: {component_id: plugin-deploy, action: rollback, params: {}}}
+  - id: deploy-redeploy-r1
+    component_id: plugin-deploy
+    title: "Redeploy release r1 to every replica"
+    description: "Deploys release r1 to every replica now (deploy controller rollback_to)."
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: false
+    effect: {type: component.act, params: {component_id: plugin-deploy, action: rollback_to, params: {release: 1}}}
+  - id: deploy-redeploy-r2
+    component_id: plugin-deploy
+    title: "Redeploy release r2 to every replica"
+    description: "Deploys release r2 to every replica now (deploy controller rollback_to)."
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: false
+    effect: {type: component.act, params: {component_id: plugin-deploy, action: rollback_to, params: {release: 2}}}
+  - id: runners-pause
+    component_id: pi-sessions
+    title: "Pause all Pi runners"
+    description: "Stops every Pi runner process (pause_processes). No session sends tasks until they are resumed: batches and engineers' own sessions alike."
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: true
+    effect: {type: component.act, params: {component_id: pi-sessions, action: pause_processes, params: {}}}
+  - id: runners-resume
+    component_id: pi-sessions
+    title: "Resume all Pi runners"
+    description: "Starts every paused Pi runner process again (resume_processes)."
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: component.act, params: {component_id: pi-sessions, action: resume_processes, params: {}}}
+  - id: routing-kill-switch
+    component_id: routing-kill-switch
+    title: "Flip the routing kill switch"
+    description: "Turns the pi-routing-plugin flag off for everyone (kill_switch): tasks skip the plugin and go to the default model, review and plan included."
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: false
+    effect: {type: component.act, params: {component_id: routing-kill-switch, action: kill_switch, params: {}}}
