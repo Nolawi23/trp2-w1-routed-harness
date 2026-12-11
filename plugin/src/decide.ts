@@ -18,8 +18,8 @@
  *   6. no_switch rules: cooldown, low engine confidence
  *   7. switch-cost check: stay vs switch for the next call
  *
- * Floors are absolute, except against step 5b: a run below its floor must switch up, unless the switch
- * would send another model's tool calls to a model that rejects them (the call could only fail). The
+ * Floors are absolute: a run below its floor must switch up. Only step 5b can leave a decision below it (the
+ * call could only fail); the router then ends the session before the call (floor_unmet_abort, router.ts). The
  * cost ceiling overrides everything but floors. Steps 6 and 7 can only veto a switch that neither the
  * floor nor the ceiling requires.
  *

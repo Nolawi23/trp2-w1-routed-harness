@@ -145,6 +145,7 @@ export function harness(env: Partial<Record<string, string>> = {}, deps: Partial
 			sleeps.push(ms);
 			clock.tick(ms);
 		},
+		cwd: () => "/work",
 		...deps,
 	});
 	return { pi, router, clock, dir, stderr, sleeps, lines: () => readTrace(dir) };

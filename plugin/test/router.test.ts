@@ -38,6 +38,7 @@ describe("router: loading", () => {
 					base_delay_ms: null,
 					provider_max_retries: null,
 				},
+				cwd: "/work",
 			},
 		);
 		assert.deepEqual(

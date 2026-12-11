@@ -47,7 +47,7 @@ describe("policy loader accepts", () => {
 
 	test("the run policy in policy/policy.yaml: two tiers, price-ordered, with rpm limits", () => {
 		const policy = loadPolicyFile(POLICY, parseYaml);
-		assert.equal(policy.version, 3, "version 3: frozen for the held-out runs");
+		assert.equal(policy.version, 4, "version 4: frozen for the held-out runs");
 		assert.deepEqual(policy.models[0].price_per_mtok_usd, { input: 0.025, cached_input: 0.005, cache_write: 0.025, output: 0.1 });
 		assert.deepEqual(
 			policy.models.map((m) => m.requires_thought_signatures),

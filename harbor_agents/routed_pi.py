@@ -31,6 +31,18 @@ What it adds to harbor.agents.installed.pi.Pi (pi.py:123; Pi overrides neither h
   Extra env is applied to every exec of the agent's setup and run (agents/base.py:172;
   trial/trial.py:733, 764, 1929; installed/base.py:1053-1055).
 
+- Working directory, the same for every configuration (A, B and Best): run() starts Pi in the task's
+  repository, /testbed, when that folder exists and the agent user can enter it, and otherwise leaves
+  the folder Harbor starts in. Harbor's Pi adapter passes no cwd to its exec (installed/pi.py:557-583),
+  and Daytona then uses the task's environment.workdir, else the sandbox default
+  (environments/daytona/environment.py:2337; the field: models/task/config.py:479-483). Daytona does
+  not read the image's WORKDIR, as the kernel and ACA environments do
+  (environments/definition.py:138-172, aca_sandbox.py:424, 645). The SWE tasks here keep the repo in
+  /testbed (their solution/solve.sh and tests/test.sh cd there) and set no workdir, so without this
+  Pi started in /root. Only exec_as_agent calls made during run() get the cwd (installed/base.py:1117-1128);
+  install and configure are unchanged. An explicit cwd overrides a task workdir, so a task that sets one
+  is logged with a warning. The plugin records the folder Pi started in (plugin_loaded "cwd").
+
 The other ROUTER_* variables also come from `--ae` (one run = one configuration): ROUTER_POLICY,
 ROUTER_ENGINE, ROUTER_TRACE_DIR (/logs/agent/router: Harbor downloads /logs/agent into the trial's
 agent/ folder, models/trial/paths.py:40, trial/trial.py:818-824), ROUTER_OFF, and for smoke runs
@@ -49,6 +61,7 @@ from typing import Any
 
 from harbor.agents.installed.pi import Pi
 from harbor.environments.base import BaseEnvironment
+from harbor.models.agent.context import AgentContext
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PLUGIN_DIR = REPO_ROOT / "plugin"
@@ -59,6 +72,10 @@ REMOTE_PLUGIN = REMOTE_ROOT / "plugin"
 REMOTE_POLICY = REMOTE_ROOT / "policy"
 EXTENSION = REMOTE_PLUGIN / "src" / "index.ts"
 DEFAULT_TRACE_DIR = "/logs/agent/router"
+# The task repository in the SWE task images; Pi starts there when it exists (see the module docstring).
+TASK_REPO = "/testbed"
+# Prints TASK_REPO when it is a folder the agent user can enter; always exits 0.
+_PROBE_TASK_REPO = f"if [ -d {TASK_REPO} ] && [ -x {TASK_REPO} ]; then echo {TASK_REPO}; fi"
 
 # Only what Pi needs to load the extension: the TypeScript sources, the engines configs, package.json.
 PLUGIN_FILES = ("src", "engines.config.yaml", "engines.switchtest.yaml", "package.json")
@@ -110,6 +127,8 @@ class RoutedPi(Pi):
             self.logger.warning("routed_pi: %s", problem)
         self._extra_env["ROUTER_TASK_ID"] = task_id or prefix
         self._extra_env.setdefault("ROUTER_TRACE_DIR", DEFAULT_TRACE_DIR)
+        # Set only while run() is running: the folder every exec_as_agent call of the run uses.
+        self._run_cwd: str | None = None
 
     def _stage(self, into: Path) -> tuple[Path, Path]:
         plugin = into / "plugin"
@@ -143,6 +162,36 @@ class RoutedPi(Pi):
                 f"node -e {shlex.quote(_MERGE_SETTINGS_JS)} {shlex.quote(json.dumps(PI_RETRY))}"
             ),
         )
+
+    async def exec_as_agent(
+        self,
+        environment: BaseEnvironment,
+        command: str,
+        env: dict[str, str] | None = None,
+        cwd: str | None = None,
+        timeout_sec: int | None = None,
+    ) -> Any:
+        return await super().exec_as_agent(
+            environment, command, env=env, cwd=cwd or self._run_cwd, timeout_sec=timeout_sec
+        )
+
+    async def run(self, instruction: str, environment: BaseEnvironment, context: AgentContext) -> None:
+        probe = await self.exec_as_agent(environment, command=_PROBE_TASK_REPO)
+        found = (probe.stdout or "").strip() == TASK_REPO
+        task_workdir = getattr(getattr(environment, "task_env_config", None), "workdir", None)
+        if found and task_workdir and task_workdir != TASK_REPO:
+            self.logger.warning("routed_pi: the task sets workdir %s; Pi starts in %s instead", task_workdir, TASK_REPO)
+        if found:
+            self.logger.info("routed_pi: Pi starts in %s", TASK_REPO)
+        else:
+            self.logger.warning(
+                "routed_pi: %s not found; Pi starts where Harbor starts (task workdir %s)", TASK_REPO, task_workdir
+            )
+        self._run_cwd = TASK_REPO if found else None
+        try:
+            await super().run(instruction, environment, context)
+        finally:
+            self._run_cwd = None
 
     def build_cli_flags(self) -> str:
         flags = super().build_cli_flags()

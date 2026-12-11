@@ -7,7 +7,8 @@
 #   Best : starts on Flash-Lite, routing on, engine $ROUTER_ENGINE (default rules)
 #   task_id: e.g. macbre__sql-metadata-553 or swe-rebench/macbre__sql-metadata-553
 #   --switch-test (Best only, smoke runs): the rules engine also follows plugin/engines.switchtest.yaml
-#     (step down after call 2, step up after call 4); the policy is unchanged. Output goes to
+#     (advises a step down, which the policy's step_down rule applies after 3 progress turns; the plugin
+#     ends the session after 2 calls on Lightning); the policy is unchanged. Output goes to
 #     runs/smoke-switchtest/, not runs/Best/ (eval/results.py reads runs/Best).
 #   --start lightning (with --switch-test only): start on Lightning instead of Flash-Lite.
 #
@@ -40,7 +41,7 @@ KEY_DOC="https://openrouter.ai/docs/api/api-reference/api-keys/get-current-key"
 MIN_FREE_REQUESTS=30
 EXIT_NOT_STARTED=75   # quota too low or unreadable; nothing was started
 
-usage() { sed -n '4,12p' "$0" >&2; exit 2; }
+usage() { sed -n '4,13p' "$0" >&2; exit 2; }
 [ $# -ge 2 ] || usage
 CONFIG="$1"
 TASK_ID="$2"
@@ -248,6 +249,7 @@ loaded = next((r for r in records if r.get("type") == "plugin_loaded"), None)
 if loaded:
     print(f"engine:         {loaded.get('engine')} | config {loaded.get('engines_config_file')} | switch_test {loaded.get('switch_test')}")
     print(f"pi retry:       {json.dumps(loaded.get('pi_retry'))}")
+    print(f"pi cwd:         {loaded.get('cwd')}")
 for d in (r for r in records if r.get("type") == "decision"):
     applied = d.get("applied") or {}
     usage = d.get("reported_usage") or {}
@@ -265,6 +267,9 @@ for d in (r for r in records if r.get("type") == "decision"):
         print(f"                  {reasons[0]}")
     if fired:
         print(f"                  fired: {fired}")
+for r in (r for r in records if r.get("type") in ("switch_test_end", "floor_unmet_abort")):
+    detail = {k: v for k, v in r.items() if k not in ("type", "schema_version", "timestamp", "task_id")}
+    print(f"session ended:  {r['type']} {json.dumps(detail)}")
 PY
   fi
   if [ -f "$trace" ] && command -v node >/dev/null; then

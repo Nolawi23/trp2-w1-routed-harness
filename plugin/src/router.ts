@@ -44,6 +44,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { decide } from "./decide.ts";
+import { globMatches } from "./glob.ts";
 import { loadEnginesConfigFile } from "./engines/config.ts";
 import { createEngine, ENGINES, type EnginesConfig } from "./engines/index.ts";
 import type { Engine } from "./engines/types.ts";
@@ -66,7 +67,7 @@ import {
 	TraceWriter,
 } from "./trace.ts";
 
-export const PLUGIN_VERSION = "0.3.0";
+export const PLUGIN_VERSION = "0.4.0";
 export const TRACE_FILE = "trace.jsonl";
 export const RECEIPT_JSON = "receipt.json";
 export const RECEIPT_TXT = "receipt.txt";
@@ -83,6 +84,8 @@ export interface RouterDeps {
 	stderr?: (text: string) => void;
 	/** Wait this many ms (pacing); setTimeout by default. */
 	sleep?: (ms: number) => Promise<void>;
+	/** Pi's working directory (process.cwd() by default: the extension runs in Pi's process). */
+	cwd?: () => string;
 }
 
 export interface Router {
@@ -233,6 +236,7 @@ export function startRouter(pi: PiApiLike, deps: RouterDeps): Router {
 		engines_config_file: settings.enginesConfigFile,
 		switch_test: settings.switchTest,
 		pi_retry: readPiRetrySettings(deps.env),
+		cwd: (deps.cwd ?? process.cwd)(),
 	});
 	if (settings.off) writer.routingOff({ reason: "ROUTER_OFF=1: usage is recorded, the model is never changed" });
 
@@ -255,7 +259,12 @@ export function startRouter(pi: PiApiLike, deps: RouterDeps): Router {
 	let lastStop: string | null = null;
 	let switches = 0;
 	let turnsSinceSwitch = Number.MAX_SAFE_INTEGER;
-	let endedBySwitchTest = false;
+	/** The plugin ended the session itself (switch_test_end or floor_unmet_abort). */
+	let endedByPlugin = false;
+	const endSession = (ctx: PiContextLike): void => {
+		endedByPlugin = true;
+		ctx.abort();
+	};
 	/** Models ("provider/id") whose tool calls are in the session, in first-call order (decide.ts 5b). */
 	const toolCallModels: string[] = [];
 
@@ -289,6 +298,24 @@ export function startRouter(pi: PiApiLike, deps: RouterDeps): Router {
 			tool_call_models: toolCallModels,
 		});
 		let applied: Applied = { set_model: "not_needed", model: modelKey(current), effort: "not_applied" };
+		if (decision.to.tier < decision.floor.tier) {
+			// Only gemini_signature_lock leaves a decision below its floor (decide.ts 5b). Fail closed: record
+			// the decision and why, and end the session before the call, so no work runs below the floor.
+			const lock = decision.rules_fired.find((f) => f.rule === "gemini_signature_lock");
+			const paths = signalsFor(ctx).pathsTouched.filter((p) => decision.floor.globs.some((g) => globMatches(g, p)));
+			decisions.push(writer.decision(callIndex, decision, { next_prompt: estimate, applied }));
+			writer.floorUnmetAbort({
+				call_index: callIndex,
+				model: modelKey(current),
+				floor_tier: decision.floor.tier,
+				floor_globs: decision.floor.globs,
+				paths,
+				lock: lock?.detail ?? `rule ${decision.rule} left the decision below the floor`,
+			});
+			stderr(`router: call ${callIndex}: floor tier ${decision.floor.tier} (${decision.floor.globs.join(", ")}) can't be met; ending the session`);
+			endSession(ctx);
+			return;
+		}
 		if (decision.switched) {
 			const slash = decision.to.model.indexOf("/");
 			const target = ctx.modelRegistry.find(decision.to.model.slice(0, slash), decision.to.model.slice(slash + 1));
@@ -384,7 +411,7 @@ export function startRouter(pi: PiApiLike, deps: RouterDeps): Router {
 	function finish(): void {
 		if (writer.ended) return;
 		const status: TaskOutcome["pi_status"] =
-			lastStop === "error" ? "error" : lastStop === "aborted" || endedBySwitchTest ? "aborted" : "completed";
+			lastStop === "error" ? "error" : lastStop === "aborted" || endedByPlugin ? "aborted" : "completed";
 		writer.endTask({ pi_status: status, calls: ledger.calls.length, total_cost_usd: ledger.spentUsd() });
 		const receipt = buildReceipt(policy, ledger, { task_id: taskId, engine: settings.engineName, routing, switches });
 		writeFileSync(join(traceDir, RECEIPT_JSON), `${JSON.stringify(receipt, null, 2)}\n`);
@@ -438,8 +465,7 @@ export function startRouter(pi: PiApiLike, deps: RouterDeps): Router {
 		if (endAfter !== null && switches > 0 && turnsSinceSwitch >= endAfter && ctx.model) {
 			// Switch test only: enough calls on the new model; stop before the next call (fewer free requests).
 			writer.switchTestEnd({ call_index: callIndex, model: modelKey(ctx.model), calls_on_model: turnsSinceSwitch });
-			endedBySwitchTest = true;
-			ctx.abort();
+			endSession(ctx);
 			return;
 		}
 		await decideNext(ctx);

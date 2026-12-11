@@ -15,7 +15,8 @@
  *
  * Besides decisions and task_end, the plugin appends one-off lines: plugin_loaded, load_error, routing_off,
  * usage (a call's usage when routing is off), provider_error (a failed attempt), pace (a wait before a
- * request, to stay under the model's rpm limit), compaction and handler_error.
+ * request, to stay under the model's rpm limit), compaction, handler_error, and the two lines written
+ * when the plugin ends the session itself: switch_test_end (smoke runs) and floor_unmet_abort.
  *
  * Every line is validated against the schema before it is written; an invalid line is refused.
  */
@@ -132,6 +133,8 @@ export interface PluginLoadedRecord extends Header<"plugin_loaded"> {
 	engines_config_file: string;
 	switch_test: boolean;
 	pi_retry: PiRetrySettings;
+	/** Pi's working directory when the plugin loaded (harbor_agents/routed_pi.py starts Pi in /testbed). */
+	cwd: string;
 }
 
 /** Pi's retry settings as read from its settings file; null = not set there (Pi's default applies). */
@@ -167,6 +170,21 @@ export interface SwitchTestEndRecord extends Header<"switch_test_end"> {
 	/** The model the session switched to. */
 	model: string;
 	calls_on_model: number;
+}
+
+/** Routing: a floor required a tier that gemini_signature_lock forbids, so the plugin ended the session
+ * before the call (fail closed: no work runs below a floor). */
+export interface FloorUnmetAbortRecord extends Header<"floor_unmet_abort"> {
+	/** The call that was not made. */
+	call_index: number;
+	/** The model the session stays on, below the floor. */
+	model: string;
+	floor_tier: number;
+	floor_globs: string[];
+	/** Touched paths under those globs. */
+	paths: string[];
+	/** The gemini_signature_lock detail from the decision. */
+	lock: string;
 }
 
 /** One failed attempt at a call. Pi's auto-retry makes the next attempt with retry + 1. */
@@ -219,6 +237,7 @@ export type TraceRecord =
 	| PaceRecord
 	| CompactionRecord
 	| SwitchTestEndRecord
+	| FloorUnmetAbortRecord
 	| HandlerErrorRecord;
 
 /** A line of the filled copy: the raw line plus what is only known after the trial. */
@@ -374,6 +393,7 @@ const RAW_SCHEMAS: Readonly<Record<TraceRecord["type"], Spec>> = {
 			base_delay_ms: nullable(count),
 			provider_max_retries: nullable(count),
 		}),
+		cwd: str,
 	}),
 	load_error: obj({ ...header("load_error", nullable(str)), problems: list(str, 1) }),
 	routing_off: obj({ ...header("routing_off"), reason: str }),
@@ -406,6 +426,15 @@ const RAW_SCHEMAS: Readonly<Record<TraceRecord["type"], Spec>> = {
 	}),
 	handler_error: obj({ ...header("handler_error"), event: str, message: str }),
 	switch_test_end: obj({ ...header("switch_test_end"), call_index: count, model: str, calls_on_model: int(1) }),
+	floor_unmet_abort: obj({
+		...header("floor_unmet_abort"),
+		call_index: count,
+		model: str,
+		floor_tier: int(1),
+		floor_globs: list(str, 1),
+		paths: list(str, 1),
+		lock: str,
+	}),
 };
 const RECORD_TYPES = Object.keys(RAW_SCHEMAS);
 
@@ -551,6 +580,9 @@ export class TraceWriter {
 	}
 	switchTestEnd(fields: Fields<SwitchTestEndRecord>): SwitchTestEndRecord {
 		return this.#line<SwitchTestEndRecord>("switch_test_end", fields);
+	}
+	floorUnmetAbort(fields: Fields<FloorUnmetAbortRecord>): FloorUnmetAbortRecord {
+		return this.#line<FloorUnmetAbortRecord>("floor_unmet_abort", fields);
 	}
 	handlerError(fields: Fields<HandlerErrorRecord>): HandlerErrorRecord {
 		return this.#line<HandlerErrorRecord>("handler_error", fields);

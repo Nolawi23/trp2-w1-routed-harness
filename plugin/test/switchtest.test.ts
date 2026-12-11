@@ -9,6 +9,7 @@ import { loadEnginesConfigFile, validateEnginesConfig } from "../src/engines/con
 import { createEngine } from "../src/engines/index.ts";
 import { CacheTracker } from "../src/estimator.ts";
 import { loadPolicyFile } from "../src/policy.ts";
+import { traceProblems } from "../src/trace.ts";
 import { bash, type CallSpec, call, edit, harness } from "./fake-pi.ts";
 import { ENGINES_CONFIG, fixedEngine, loadVariant, MEDIUM, POLICY, parseYaml, quietSignals, SMALL } from "./helpers.ts";
 
@@ -132,7 +133,7 @@ describe("gemini_signature_lock (decide, policy/policy.yaml)", () => {
 		);
 		assert.equal(forced.switched, false);
 		const floor = decide(input({ engine: fixedEngine({ tier: 1 }), paths_touched: ["src/auth/session.py"] }));
-		assert.equal(floor.rule, "gemini_signature_lock", "the call could only fail, so the floor gives way");
+		assert.equal(floor.rule, "gemini_signature_lock", "decide reports it; the router then ends the session (floor_unmet_abort)");
 		assert.equal(floor.floor.tier, 2);
 		assert.equal(floor.to.tier, 1);
 	});
@@ -173,7 +174,7 @@ describe("switch test through the router with policy/policy.yaml (what the smoke
 	test("start on Flash-Lite: blocked until 3 progress turns, then down to Lightning; the way back is locked; ends after 2 calls", async () => {
 		const { h, lines, d } = await run((i) => [edit(`/work/f${i}.py`)]);
 		assert.equal(lines[0].switch_test, true);
-		assert.equal(lines[0].policy_version, 3);
+		assert.equal(lines[0].policy_version, 4);
 		// calls 0-2: the engine advises down; the policy's step_down rule needs 3 progress turns in a row
 		for (const i of [0, 1, 2]) {
 			assert.equal(d[i].rule, "step_down_blocked", `call ${i}`);
@@ -192,6 +193,7 @@ describe("switch test through the router with policy/policy.yaml (what the smoke
 		// after 2 calls on Lightning the plugin ends the session
 		assert.equal(d.length, 5);
 		assert.equal(h.pi.aborts, 1);
+		for (const l of lines) assert.deepEqual(traceProblems(l), [], `${l.type} line matches the trace schema`);
 		const end = lines.find((l) => l.type === "switch_test_end");
 		assert.deepEqual([end?.call_index, end?.model, end?.calls_on_model], [5, LIGHTNING_KEY, 2]);
 		assert.equal(lines.at(-1)?.type, "task_end");
@@ -202,6 +204,53 @@ describe("switch test through the router with policy/policy.yaml (what the smoke
 	test("no progress (reads only): no step down, no abort, no Lightning call", async () => {
 		const { h, d } = await run(() => [bash("cat setup.py", 0, "x")], 6);
 		assert.ok(d.every((x) => x.rule === "step_down_blocked" && x.reported_usage?.model !== LIGHTNING_KEY));
+		assert.equal(h.pi.aborts, 0);
+		assert.deepEqual(h.pi.setModelCalls, []);
+	});
+});
+
+describe("floor vs gemini_signature_lock through the router: fail closed (policy/policy.yaml)", () => {
+	const start = (model: typeof FLASH_LITE) => {
+		const h = harness({ ROUTER_POLICY: POLICY }, {}, model);
+		h.pi.ctx.modelRegistry = { find: (provider, id) => [LIGHTNING, FLASH_LITE].find((m) => m.provider === provider && m.id === id) };
+		return h;
+	};
+
+	test("a floor path touched after the step down to Lightning: floor_unmet_abort, session ended before the call", async () => {
+		const h = start(FLASH_LITE);
+		const paths = ["/work/f0.py", "/work/f1.py", "/work/f2.py", "/work/src/auth/session.py", "/work/f4.py", "/work/f5.py"];
+		for (let i = 0; i < paths.length && h.pi.aborts === 0; i++) await call(h, { tools: [edit(paths[i])] });
+		await h.pi.emit("session_shutdown", { reason: "quit" });
+		const lines = h.lines();
+		const d = decisions(lines);
+		assert.equal(d[3].rule, "step_down", "normal rules: 3 progress turns, no failures");
+		assert.equal(d[3].reported_usage.model, LIGHTNING_KEY);
+		// call 3 (on Lightning) edited src/auth/session.py: the auth floor needs tier 2, the lock forbids it
+		assert.equal(d[4].rule, "gemini_signature_lock");
+		assert.equal(d[4].floor.tier, 2);
+		assert.equal(d[4].chosen.tier, 1);
+		assert.equal(d[4].call_state, "not_sent", "the call below the floor was never made");
+		for (const l of lines) assert.deepEqual(traceProblems(l), [], `${l.type} line matches the trace schema`);
+		const abort = lines.find((l) => l.type === "floor_unmet_abort");
+		assert.ok(abort, "floor_unmet_abort line");
+		assert.deepEqual(
+			[abort.call_index, abort.model, abort.floor_tier, abort.floor_globs, abort.paths],
+			[4, LIGHTNING_KEY, 2, ["**/auth/**"], ["src/auth/session.py"]],
+		);
+		assert.match(abort.lock, /requires thought signatures/);
+		assert.equal(h.pi.aborts, 1);
+		assert.equal(d.length, 5, "no decision after the abort");
+		assert.equal(lines.at(-1)?.outcome.pi_status, "aborted");
+		assert.deepEqual(h.pi.setModelCalls, [LIGHTNING_KEY]);
+	});
+
+	test("a floor path touched while on Flash-Lite: the floor holds, nothing is aborted", async () => {
+		const h = start(FLASH_LITE);
+		for (let i = 0; i < 6; i++) await call(h, { tools: [edit(`/work/src/auth/f${i}.py`)] });
+		await h.pi.emit("session_shutdown", { reason: "quit" });
+		const lines = h.lines();
+		assert.ok(!lines.some((l) => l.type === "floor_unmet_abort"));
+		assert.ok(decisions(lines).some((x) => x.rule === "floor"), "the step down is raised back to the floor");
 		assert.equal(h.pi.aborts, 0);
 		assert.deepEqual(h.pi.setModelCalls, []);
 	});

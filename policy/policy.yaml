@@ -15,13 +15,15 @@
 # Version history (all 11 Dec 2026, before any held-out run):
 #   1: ran only in the first switch-test smoke.
 #   2: Lightning cached_input 0.025 (ASSUMED) -> 0.005 (published).
-#   3: requires_thought_signatures per model (gemini_signature_lock in decide.ts). FROZEN: this version is
-#      used, unchanged, for every held-out run of A, B and Best.
+#   3: requires_thought_signatures per model (gemini_signature_lock in decide.ts).
+#   4: same values as 3. Raised because the plugin now fails closed when a floor needs a tier the lock
+#      forbids: it ends the session before the call (floor_unmet_abort trace line), so no work runs below
+#      a floor (plugin 0.4.0). FROZEN: version 4 is used, unchanged, for every held-out run of A, B and Best.
 #
 # Smoke run used for the evidence below (Flash-Lite pinned, free tier, 11 Dec 2026):
 #   SMOKE = runs/smoke-daytona/20261211T124235Z__pi-1.8.0__macbre__sql-metadata-553/macbre__sql-metadata-553__BCtztPK/agent/pi.txt
 
-version: 3
+version: 4
 
 models:
   # Tier 1: NVIDIA Nemotron 3.5 Lightning, free variant on OpenRouter.

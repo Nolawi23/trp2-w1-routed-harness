@@ -10,7 +10,8 @@
 #   fewer than 30 left, or when it can't read the count, it starts nothing and exits 75. The loop then
 #   stops and logs why. Any other failure is logged, and the loop goes on to the next task.
 # - One log per invocation: runs/<config>/run-all__<UTC stamp>.log (this script's and run-config.sh's output).
-# - Ends with a summary: task, run-config exit code, reward, provider errors, plugin_loaded, job folder.
+# - Ends with a summary: task, run-config exit code, reward, provider errors, plugin_loaded (with Pi's
+#   cwd), job folder.
 set -euo pipefail
 
 usage() { sed -n '4p' "$0" >&2; exit 2; }
@@ -77,7 +78,8 @@ row_for_job() {
       reward="$( [ -f "$trial/verifier/reward.txt" ] && tr -d '[:space:]' < "$trial/verifier/reward.txt" || echo none)"
       if [ -f "$trace" ]; then
         errors="$(grep -c '^{"type":"provider_error"' "$trace" || true)"
-        loaded="$(grep -q '^{"type":"plugin_loaded"' "$trace" && echo yes || echo NO)"
+        loaded="$(grep -m 1 '^{"type":"plugin_loaded"' "$trace" | sed -n 's/.*"cwd":"\([^"]*\)".*/yes, cwd \1/p')"
+        [ -n "$loaded" ] || loaded="$(grep -q '^{"type":"plugin_loaded"' "$trace" && echo yes || echo NO)"
       else
         errors="n/a"; loaded="NO (no trace)"
       fi
@@ -114,10 +116,10 @@ done
 
 echo
 echo "== run-all summary: $CONFIG, $n task(s), finished $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-printf '%-38s %-5s %-12s %-16s %-14s %s\n' task exit reward provider_errors plugin_loaded trial
+printf '%-38s %-5s %-12s %-16s %-24s %s\n' task exit reward provider_errors plugin_loaded trial
 for row in "${ROWS[@]}"; do
   IFS='|' read -r t rc reward errors loaded where <<<"$row"
-  printf '%-38s %-5s %-12s %-16s %-14s %s\n' "$t" "$rc" "$reward" "$errors" "$loaded" "$where"
+  printf '%-38s %-5s %-12s %-16s %-24s %s\n' "$t" "$rc" "$reward" "$errors" "$loaded" "$where"
 done
 [ -z "$stop_reason" ] || echo "stopped: $stop_reason"
 echo "log: $LOG"
