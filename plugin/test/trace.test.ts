@@ -6,7 +6,7 @@ import { describe, test } from "node:test";
 import { type Decision, decide } from "../src/decide.ts";
 import { CacheTracker } from "../src/estimator.ts";
 import { fillTrace, filledTraceProblems, type PiUsage, TraceSchemaError, TraceWriter, traceProblems } from "../src/trace.ts";
-import { fixedEngine, loadFixture, quietSignals, SMALL } from "./helpers.ts";
+import { EXTRAS, fixedEngine, loadFixture, quietSignals, SMALL } from "./helpers.ts";
 
 const policy = loadFixture();
 const T0 = Date.parse("2026-12-11T12:00:00.000Z");
@@ -39,11 +39,11 @@ const lines = (file: string) =>
 function writeTask(file: string, taskId = "task-1") {
 	let clock = T0;
 	const writer = new TraceWriter({ file, taskId, now: () => (clock += 1_000) });
-	writer.decision(0, makeDecision(1));
+	writer.decision(0, makeDecision(1), EXTRAS);
 	writer.callFinished(0, { usage, model: "test/small", stopReason: "toolUse", latencyMs: 2_100 });
-	writer.decision(1, makeDecision(1, ["src/payments/pay.py"]));
+	writer.decision(1, makeDecision(1, ["src/payments/pay.py"]), EXTRAS);
 	writer.callFinished(1, { usage, model: "test/large", stopReason: "stop", latencyMs: 5_400 });
-	writer.decision(2, makeDecision(2));
+	writer.decision(2, makeDecision(2), EXTRAS);
 	writer.endTask({ pi_status: "error", calls: 3, total_cost_usd: 0.0246 });
 	return writer;
 }
@@ -101,11 +101,11 @@ describe("trace writer", () => {
 
 	test("refuses misuse", () => {
 		const writer = new TraceWriter({ file: tempFile(), taskId: "t" });
-		writer.decision(0, makeDecision(1));
-		assert.throws(() => writer.decision(0, makeDecision(1)), /already has a decision/);
+		writer.decision(0, makeDecision(1), EXTRAS);
+		assert.throws(() => writer.decision(0, makeDecision(1), EXTRAS), /already has a decision/);
 		assert.throws(() => writer.callFinished(5, { usage, model: "x/y", stopReason: "stop", latencyMs: 1 }), /no pending decision/);
 		writer.endTask({ pi_status: "completed", calls: 1, total_cost_usd: 0 });
-		assert.throws(() => writer.decision(1, makeDecision(1)), /has ended/);
+		assert.throws(() => writer.decision(1, makeDecision(1), EXTRAS), /has ended/);
 	});
 
 	test("refuses a decision that does not fit the schema, writing nothing", () => {
@@ -113,7 +113,7 @@ describe("trace writer", () => {
 		writeFileSync(file, "");
 		const writer = new TraceWriter({ file, taskId: "t" });
 		const bad = { ...makeDecision(1), rule: "made_up" } as unknown as Decision;
-		assert.throws(() => writer.decision(0, bad), TraceSchemaError);
+		assert.throws(() => writer.decision(0, bad, EXTRAS), TraceSchemaError);
 		assert.equal(readFileSync(file, "utf8"), "");
 	});
 });
@@ -180,7 +180,7 @@ describe("fillTrace (the filled copy)", () => {
 	test("a task with no task_end line (Pi killed) gets task_outcome null; no reward file gives reward null", () => {
 		const file = tempFile();
 		const writer = new TraceWriter({ file, taskId: "killed", now: () => T0 });
-		writer.decision(0, makeDecision(1));
+		writer.decision(0, makeDecision(1), EXTRAS);
 		writer.callFinished(0, { usage, model: "test/small", stopReason: "toolUse", latencyMs: 900 });
 		const [line] = fillTrace(readFileSync(file, "utf8"), null).trim().split("\n").map((l) => JSON.parse(l));
 		assert.equal(line.task_outcome, null);

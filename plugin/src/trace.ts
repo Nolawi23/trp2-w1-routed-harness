@@ -13,6 +13,10 @@
  * finished trial and writes a separate filled copy: the same lines, each with two more keys,
  * "task_outcome" (from the task's task_end line, null if Pi never wrote one) and "reward".
  *
+ * Besides decisions and task_end, the plugin appends one-off lines: plugin_loaded, load_error, routing_off,
+ * usage (a call's usage when routing is off), provider_error (a failed attempt), compaction and
+ * handler_error.
+ *
  * Every line is validated against the schema before it is written; an invalid line is refused.
  */
 import { appendFileSync } from "node:fs";
@@ -70,8 +74,35 @@ export interface DecisionRecord {
 	ceiling: Decision["ceiling"];
 	latency_rule: Decision["latency"];
 	estimate: Decision["estimate"];
+	/** The prompt size decide() was given for this call: an estimate, made before the call. */
+	next_prompt: NextPromptEstimate;
+	/** What the plugin did with the decision in Pi. */
+	applied: Applied;
+	/** finished: the call answered; no_response: it was sent but never answered (every attempt failed or Pi
+	 * stopped); not_sent: the agent stopped before making the call. */
+	call_state: "finished" | "no_response" | "not_sent";
 	reported_usage: ReportedUsageRecord | null;
 	latency_ms: number | null;
+}
+
+export const NEXT_PROMPT_METHOD = "estimate: last prompt + last output + new tool-result chars / 4";
+
+export interface NextPromptEstimate {
+	tokens: number;
+	last_prompt_tokens: number;
+	last_output_tokens: number;
+	tool_result_chars: number;
+	method: typeof NEXT_PROMPT_METHOD;
+}
+
+export interface Applied {
+	/** not_needed: no switch; ok: pi.setModel returned true; refused: it returned false; not_found: Pi's
+	 * model registry has no such model. Only "ok" changes the model. */
+	set_model: "not_needed" | "ok" | "refused" | "not_found";
+	/** The model the session is on after applying, "provider/id". */
+	model: string;
+	/** The engine's effort is recorded in `chosen.effort` but not applied yet: Pi's default stays. */
+	effort: "not_applied";
 }
 
 export interface TaskEndRecord {
@@ -83,7 +114,75 @@ export interface TaskEndRecord {
 	outcome: TaskOutcome;
 }
 
-export type TraceRecord = DecisionRecord | TaskEndRecord;
+interface Header<T extends string> {
+	type: T;
+	schema_version: typeof TRACE_SCHEMA_VERSION;
+	timestamp: string;
+	task_id: string;
+}
+
+export interface PluginLoadedRecord extends Header<"plugin_loaded"> {
+	plugin_version: string;
+	policy_version: number;
+	policy_file: string;
+	engine: string;
+	pi_version: string;
+	routing: "on" | "off";
+}
+
+/** The plugin refused to start. task_id is null when ROUTER_TASK_ID itself was missing. */
+export interface LoadErrorRecord extends Omit<Header<"load_error">, "task_id"> {
+	task_id: string | null;
+	problems: string[];
+}
+
+export interface RoutingOffRecord extends Header<"routing_off"> {
+	reason: string;
+}
+
+/** A call's usage when routing is off (no decision line carries it). */
+export interface UsageRecord extends Header<"usage"> {
+	call_index: number;
+	reported_usage: ReportedUsageRecord;
+	latency_ms: number | null;
+}
+
+/** One failed attempt at a call. Pi's auto-retry makes the next attempt with retry + 1. */
+export interface ProviderErrorRecord extends Header<"provider_error"> {
+	call_index: number;
+	/** 0 for the first attempt at this call. */
+	retry: number;
+	/** The last HTTP status Pi reported for the attempt (after_provider_response), null if none. */
+	http_status: number | null;
+	message: string;
+	model: string | null;
+	latency_ms: number | null;
+}
+
+export interface CompactionRecord extends Header<"compaction"> {
+	/** The call the reset cache applies to first. */
+	call_index: number;
+	reason: "manual" | "threshold" | "overflow";
+	will_retry: boolean;
+	scope: string;
+}
+
+/** A plugin handler failed. Pi logs the error and carries on (runner.js emitError; print-mode.js:98-100). */
+export interface HandlerErrorRecord extends Header<"handler_error"> {
+	event: string;
+	message: string;
+}
+
+export type TraceRecord =
+	| DecisionRecord
+	| TaskEndRecord
+	| PluginLoadedRecord
+	| LoadErrorRecord
+	| RoutingOffRecord
+	| UsageRecord
+	| ProviderErrorRecord
+	| CompactionRecord
+	| HandlerErrorRecord;
 
 /** A line of the filled copy: the raw line plus what is only known after the trial. */
 export type FilledRecord = TraceRecord & {
@@ -116,6 +215,25 @@ const TASK_OUTCOME = obj({
 	pi_status: oneOf(["completed", "aborted", "error"]),
 	calls: count,
 	total_cost_usd: usd,
+});
+
+const REPORTED_USAGE = obj({
+	model: str,
+	stop_reason: str,
+	input_tokens: count,
+	output_tokens: count,
+	cache_read_tokens: count,
+	cache_write_tokens: count,
+	total_tokens: count,
+	prompt_tokens: count,
+	cost_usd: usd,
+});
+
+const header = (type: string, taskId: Spec = str) => ({
+	type: constant(type),
+	schema_version: constant(TRACE_SCHEMA_VERSION),
+	timestamp,
+	task_id: taskId,
 });
 
 const DECISION_SCHEMA: Spec = obj({
@@ -164,19 +282,20 @@ const DECISION_SCHEMA: Spec = obj({
 			obj({ stay: CALL_ESTIMATE, switch: CALL_ESTIMATE, delta_usd: num(), payback_calls: nullable(num({ min: 0 })) }),
 		),
 	}),
-	reported_usage: nullable(
-		obj({
-			model: str,
-			stop_reason: str,
-			input_tokens: count,
-			output_tokens: count,
-			cache_read_tokens: count,
-			cache_write_tokens: count,
-			total_tokens: count,
-			prompt_tokens: count,
-			cost_usd: usd,
-		}),
-	),
+	next_prompt: obj({
+		tokens: count,
+		last_prompt_tokens: count,
+		last_output_tokens: count,
+		tool_result_chars: count,
+		method: constant(NEXT_PROMPT_METHOD),
+	}),
+	applied: obj({
+		set_model: oneOf(["not_needed", "ok", "refused", "not_found"]),
+		model: str,
+		effort: constant("not_applied"),
+	}),
+	call_state: oneOf(["finished", "no_response", "not_sent"]),
+	reported_usage: nullable(REPORTED_USAGE),
 	latency_ms: nullable(num({ min: 0 })),
 });
 
@@ -201,6 +320,35 @@ export class TraceSchemaError extends Error {
 const RAW_SCHEMAS: Readonly<Record<TraceRecord["type"], Spec>> = {
 	decision: DECISION_SCHEMA,
 	task_end: TASK_END_SCHEMA,
+	plugin_loaded: obj({
+		...header("plugin_loaded"),
+		plugin_version: str,
+		policy_version: int(1),
+		policy_file: str,
+		engine: str,
+		pi_version: str,
+		routing: oneOf(["on", "off"]),
+	}),
+	load_error: obj({ ...header("load_error", nullable(str)), problems: list(str, 1) }),
+	routing_off: obj({ ...header("routing_off"), reason: str }),
+	usage: obj({ ...header("usage"), call_index: count, reported_usage: REPORTED_USAGE, latency_ms: nullable(num({ min: 0 })) }),
+	provider_error: obj({
+		...header("provider_error"),
+		call_index: count,
+		retry: count,
+		http_status: nullable(int(100, 599)),
+		message: str,
+		model: nullable(str),
+		latency_ms: nullable(num({ min: 0 })),
+	}),
+	compaction: obj({
+		...header("compaction"),
+		call_index: count,
+		reason: oneOf(["manual", "threshold", "overflow"]),
+		will_retry: bool,
+		scope: str,
+	}),
+	handler_error: obj({ ...header("handler_error"), event: str, message: str }),
 };
 const RECORD_TYPES = Object.keys(RAW_SCHEMAS);
 
@@ -243,7 +391,7 @@ export interface CallResult {
 	/** "provider/id" of the model that answered. */
 	model: string | null;
 	stopReason: string | null;
-	latencyMs: number;
+	latencyMs: number | null;
 }
 
 export interface TraceWriterOptions {
@@ -253,11 +401,49 @@ export interface TraceWriterOptions {
 	now?: () => number;
 }
 
+/** What the plugin adds to a decision before the call: the prompt estimate and what it did in Pi. */
+export interface DecisionExtras {
+	next_prompt: NextPromptEstimate;
+	applied: Applied;
+}
+
+type Fields<R extends { type: string }> = Omit<R, "type" | "schema_version" | "timestamp" | "task_id">;
+
+const append = (file: string, record: TraceRecord): void => {
+	appendFileSync(file, `${toTraceLine(record)}\n`, { encoding: "utf8", flag: "a" });
+};
+
+/** Append a load_error line. Used before a TraceWriter exists; taskId is null when it is unknown. */
+export function appendLoadError(file: string, taskId: string | null, problems: string[], now: () => number = Date.now): LoadErrorRecord {
+	const record: LoadErrorRecord = {
+		type: "load_error",
+		schema_version: TRACE_SCHEMA_VERSION,
+		timestamp: new Date(now()).toISOString(),
+		task_id: taskId,
+		problems,
+	};
+	append(file, record);
+	return record;
+}
+
+export const reportedUsageRecord = (usage: PiUsage, model: string | null, stopReason: string | null): ReportedUsageRecord => ({
+	model: model ?? "unknown",
+	stop_reason: stopReason ?? "unknown",
+	input_tokens: usage.input,
+	output_tokens: usage.output,
+	cache_read_tokens: usage.cacheRead,
+	cache_write_tokens: usage.cacheWrite,
+	total_tokens: usage.totalTokens,
+	prompt_tokens: promptTokens(usage),
+	cost_usd: usage.cost.total,
+});
+
 export class TraceWriter {
 	readonly file: string;
 	readonly taskId: string;
 	#now: () => number;
 	#pending = new Map<number, DecisionRecord>();
+	#started = new Set<number>();
 	#seen = new Set<number>();
 	#decisions = 0;
 	#ended = false;
@@ -268,23 +454,51 @@ export class TraceWriter {
 		this.#now = options.now ?? Date.now;
 	}
 
-	#append(record: TraceRecord): void {
-		appendFileSync(this.file, `${toTraceLine(record)}\n`, { encoding: "utf8", flag: "a" });
+	get ended(): boolean {
+		return this.#ended;
 	}
 
 	#open(): void {
 		if (this.#ended) throw new Error(`trace for task "${this.taskId}" has ended`);
 	}
 
+	#header<T extends TraceRecord["type"]>(type: T) {
+		return { type, schema_version: TRACE_SCHEMA_VERSION, timestamp: new Date(this.#now()).toISOString(), task_id: this.taskId } as const;
+	}
+
+	/** Append a one-off line (anything but decision, task_end and load_error). */
+	#line<R extends Exclude<TraceRecord, DecisionRecord | TaskEndRecord | LoadErrorRecord>>(type: R["type"], fields: Fields<R>): R {
+		this.#open();
+		const record = { ...this.#header(type), ...fields } as unknown as R;
+		append(this.file, record);
+		return record;
+	}
+
+	pluginLoaded(fields: Fields<PluginLoadedRecord>): PluginLoadedRecord {
+		return this.#line<PluginLoadedRecord>("plugin_loaded", fields);
+	}
+	routingOff(fields: Fields<RoutingOffRecord>): RoutingOffRecord {
+		return this.#line<RoutingOffRecord>("routing_off", fields);
+	}
+	usage(fields: Fields<UsageRecord>): UsageRecord {
+		return this.#line<UsageRecord>("usage", fields);
+	}
+	providerError(fields: Fields<ProviderErrorRecord>): ProviderErrorRecord {
+		return this.#line<ProviderErrorRecord>("provider_error", fields);
+	}
+	compaction(fields: Fields<CompactionRecord>): CompactionRecord {
+		return this.#line<CompactionRecord>("compaction", fields);
+	}
+	handlerError(fields: Fields<HandlerErrorRecord>): HandlerErrorRecord {
+		return this.#line<HandlerErrorRecord>("handler_error", fields);
+	}
+
 	/** Hold a decision until its call finishes. */
-	decision(callIndex: number, decision: Decision): DecisionRecord {
+	decision(callIndex: number, decision: Decision, extras: DecisionExtras): DecisionRecord {
 		this.#open();
 		if (this.#seen.has(callIndex)) throw new Error(`call ${callIndex} already has a decision`);
 		const record: DecisionRecord = {
-			type: "decision",
-			schema_version: TRACE_SCHEMA_VERSION,
-			timestamp: new Date(this.#now()).toISOString(),
-			task_id: this.taskId,
+			...this.#header("decision"),
 			call_index: callIndex,
 			engine: decision.engine,
 			rule: decision.rule,
@@ -296,6 +510,9 @@ export class TraceWriter {
 			ceiling: decision.ceiling,
 			latency_rule: decision.latency,
 			estimate: decision.estimate,
+			next_prompt: extras.next_prompt,
+			applied: extras.applied,
+			call_state: "not_sent",
 			reported_usage: null,
 			latency_ms: null,
 		};
@@ -305,27 +522,24 @@ export class TraceWriter {
 		return record;
 	}
 
+	hasPending(callIndex: number): boolean {
+		return this.#pending.has(callIndex);
+	}
+
+	/** The call's request went out (its first attempt started). */
+	callStarted(callIndex: number): void {
+		if (this.#pending.has(callIndex)) this.#started.add(callIndex);
+	}
+
 	/** Fill in what the provider reported and append the decision's line. */
 	callFinished(callIndex: number, result: CallResult): DecisionRecord {
 		this.#open();
 		const record = this.#pending.get(callIndex);
 		if (!record) throw new Error(`call ${callIndex} has no pending decision`);
-		const u = result.usage;
-		record.reported_usage = u
-			? {
-					model: result.model ?? "unknown",
-					stop_reason: result.stopReason ?? "unknown",
-					input_tokens: u.input,
-					output_tokens: u.output,
-					cache_read_tokens: u.cacheRead,
-					cache_write_tokens: u.cacheWrite,
-					total_tokens: u.totalTokens,
-					prompt_tokens: promptTokens(u),
-					cost_usd: u.cost.total,
-				}
-			: null;
+		record.call_state = "finished";
+		record.reported_usage = result.usage ? reportedUsageRecord(result.usage, result.model, result.stopReason) : null;
 		record.latency_ms = result.latencyMs;
-		this.#append(record);
+		append(this.file, record);
 		this.#pending.delete(callIndex);
 		this.#decisions++;
 		return record;
@@ -335,19 +549,13 @@ export class TraceWriter {
 	endTask(outcome: TaskOutcome): TaskEndRecord {
 		this.#open();
 		for (const [callIndex, record] of [...this.#pending].sort((a, b) => a[0] - b[0])) {
-			this.#append(record);
+			record.call_state = this.#started.has(callIndex) ? "no_response" : "not_sent";
+			append(this.file, record);
 			this.#pending.delete(callIndex);
 			this.#decisions++;
 		}
-		const end: TaskEndRecord = {
-			type: "task_end",
-			schema_version: TRACE_SCHEMA_VERSION,
-			timestamp: new Date(this.#now()).toISOString(),
-			task_id: this.taskId,
-			decisions: this.#decisions,
-			outcome,
-		};
-		this.#append(end);
+		const end: TaskEndRecord = { ...this.#header("task_end"), decisions: this.#decisions, outcome };
+		append(this.file, end);
 		this.#ended = true;
 		return end;
 	}
@@ -383,7 +591,8 @@ export function fillTrace(rawJsonl: string, reward: number | null): string {
 	const outcomes = new Map<string, TaskOutcome>();
 	for (const record of records) if (record.type === "task_end") outcomes.set(record.task_id, record.outcome);
 	const lines = records.map((record) => {
-		const filled: FilledRecord = { ...record, task_outcome: outcomes.get(record.task_id) ?? null, reward };
+		const outcome = record.task_id === null ? undefined : outcomes.get(record.task_id);
+		const filled: FilledRecord = { ...record, task_outcome: outcome ?? null, reward };
 		const line = JSON.stringify(filled);
 		const problems = filledTraceProblems(JSON.parse(line));
 		if (problems.length > 0) throw new TraceSchemaError(problems);

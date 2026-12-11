@@ -4,6 +4,7 @@ import YAML from "yaml";
 import { type EnginesConfig, loadEnginesConfigFile } from "../src/engines/config.ts";
 import type { Engine, RunSignals, Suggestion } from "../src/engines/types.ts";
 import { parsePolicy, type Policy } from "../src/policy.ts";
+import { type DecisionExtras, NEXT_PROMPT_METHOD } from "../src/trace.ts";
 
 export const FIXTURE = fileURLToPath(new URL("./fixtures/policy.test.yaml", import.meta.url));
 export const BRIEF = fileURLToPath(new URL("./fixtures/policy.brief.yaml", import.meta.url));
@@ -51,3 +52,9 @@ export const fixedEngine = (advice: Partial<Suggestion> & { tier: number }): Eng
 
 /** plugin/engines.config.yaml, the one place engine tuning lives. */
 export const loadEngines = (): EnginesConfig => loadEnginesConfigFile(ENGINES_CONFIG, parseYaml);
+
+/** Decision extras for trace tests: no previous call, no switch applied. */
+export const EXTRAS: DecisionExtras = {
+	next_prompt: { tokens: 0, last_prompt_tokens: 0, last_output_tokens: 0, tool_result_chars: 0, method: NEXT_PROMPT_METHOD },
+	applied: { set_model: "not_needed", model: "test/small", effort: "not_applied" },
+};

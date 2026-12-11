@@ -10,7 +10,7 @@ import { decide } from "../src/decide.ts";
 import { CacheTracker } from "../src/estimator.ts";
 import { fillTrial, readReward, trialFiles } from "../src/postrun.ts";
 import { TraceWriter } from "../src/trace.ts";
-import { fixedEngine, loadFixture, quietSignals, SMALL } from "./helpers.ts";
+import { EXTRAS, fixedEngine, loadFixture, quietSignals, SMALL } from "./helpers.ts";
 
 const POSTRUN = join(dirname(fileURLToPath(import.meta.url)), "..", "src", "postrun.ts");
 const policy = loadFixture();
@@ -39,6 +39,7 @@ function makeTrial(reward: string | null): string {
 			scope: "s",
 			now_ms: T0,
 		}),
+		EXTRAS,
 	);
 	writer.callFinished(0, {
 		usage: { input: 100, output: 50, cacheRead: 0, cacheWrite: 0, totalTokens: 150, cost: { total: 0.001 } },

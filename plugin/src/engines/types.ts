@@ -15,7 +15,7 @@ export interface RunSignals {
 	failed_commands_in_a_row: number;
 	/** Consecutive test runs that failed, reset by a passing run. */
 	failing_test_runs_in_a_row: number;
-	/** Highest number of edits that hit the same file region. */
+	/** Edits so far that overlap the latest edit's region (signals.ts). */
 	same_region_edits: number;
 	/** Consecutive turns that made no progress. */
 	turns_without_progress: number;
