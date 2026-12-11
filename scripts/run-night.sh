@@ -76,9 +76,9 @@ exec > >(tee -a "$NIGHT_DIR/night.log") 2>&1
 
 echo "run-night: started $(now), logs in $NIGHT_DIR/"
 echo "commit $(git rev-parse --short HEAD 2>/dev/null || echo unknown) | $(grep -m 1 '^version:' policy/policy.yaml)"
-if [ -n "$(git status --porcelain -- plugin policy harbor_agents scripts 2>/dev/null)" ]; then
+if [ -n "$(git status --porcelain --untracked-files=no -- plugin policy harbor_agents scripts 2>/dev/null)" ]; then
   echo "warning: uncommitted changes in plugin/, policy/, harbor_agents/ or scripts/:"
-  git status --porcelain -- plugin policy harbor_agents scripts | sed 's/^/  /'
+  git status --porcelain --untracked-files=no -- plugin policy harbor_agents scripts | sed 's/^/  /'
 fi
 echo "held-out tasks (HELDOUT.md order): ${HELDOUT[*]}"
 echo
