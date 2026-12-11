@@ -1,0 +1,8 @@
+Task macbre__sql-metadata-553: engine rules, routing on, policy v1
+Calls: 3 (1 failed attempt(s), 1 switch(es))
+Model mix:
+  openrouter/nvidia/nemotron-3.5-lightning:free (tier 1): 3 call(s), 100.0%, $0.0002
+Cost at policy prices: $0.0002 (Pi reported $0.0000)
+Cache hit rate: 23.9% (cacheRead / prompt tokens = 2112 / 8854)
+Pinned to google/gemini-3.5-flash-lite (estimate): $0.0028, routing saved $0.0025
+  method: each call's reported tokens (input, cacheRead, cacheWrite, output) priced at this model's policy prices; a real pinned run would make different calls, so this is not a measurement

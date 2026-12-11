@@ -1,0 +1,210 @@
+{
+  "schema_version": "ATIF-v1.7",
+  "session_id": "01a26673-96c0-71b5-bc15-42ae60ccb28b",
+  "agent": {
+    "name": "pi",
+    "version": "1.8.0",
+    "model_name": "google/gemini-3.5-flash-lite"
+  },
+  "steps": [
+    {
+      "step_id": 1,
+      "timestamp": "2026-12-11T18:53:01.931Z",
+      "source": "user",
+      "message": "Wrong `tables` in parsed result with sql like `ALTER TABLE ... ADD KEY ...`\nDifferent results of `Parser(sql)` in these sqls:\n\n- `ADD KEY`: columns are considered as tables, 2 results in `tables`\n- `ADD INDEX`: 1 table matched\n\n<img width=\"835\" alt=\"Image\" src=\"https://github.com/user-attachments/assets/dd2d4227-e89e-46ec-bb25-96f7919ce8e0\" />",
+      "extra": {
+        "pi_event_id": "6ef79ea0",
+        "pi_parent_id": "5a392de5"
+      }
+    },
+    {
+      "step_id": 2,
+      "timestamp": "2026-12-11T18:53:03.223Z",
+      "source": "agent",
+      "model_name": "openrouter/nvidia/nemotron-3.5-lightning:free",
+      "message": "",
+      "reasoning_content": "Let me understand the issue. The user is reporting that when parsing SQL like `ALTER TABLE ... ADD KEY ...` and `ALTER TABLE ... ADD INDEX ...`, there are different results in terms of how many \"tables\" are matched.\n\nFrom the image description:\n- `ADD KEY`: columns are considered as tables, 2 results in `tables`\n- `ADD INDEX`: 1 table matched\n\nI need to look at the codebase to understand how the parser works and find the bug. Let me start by exploring the repository structure.",
+      "tool_calls": [
+        {
+          "tool_call_id": "call-ef52dbf2-003b-4eee-a7f0-adc5a146ab80",
+          "function_name": "bash",
+          "arguments": {
+            "command": "find /root -type f -name \"*.js\" -o -name \"*.ts\" -o -name \"*.py\" | head -50"
+          }
+        }
+      ],
+      "observation": {
+        "results": [
+          {
+            "source_call_id": "call-ef52dbf2-003b-4eee-a7f0-adc5a146ab80",
+            "content": "/root/.nvm/test/slow/nvm reinstall-packages/test-npmlink/index.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/index.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/bin/npm-cli.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/bin/npm-prefix.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/bin/npx-cli.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/docs/lib/index.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/lib/cli.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/lib/arborist-cmd.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/lib/base-cmd.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/lib/lifecycle-cmd.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/lib/npm.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/lib/package-url-cmd.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/lib/commands/start.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/lib/commands/stop.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/lib/commands/update.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/lib/commands/ping.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/lib/commands/root.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/lib/commands/star.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/lib/commands/token.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/lib/commands/config.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/lib/commands/dedupe.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/lib/commands/dist-tag.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/lib/commands/publish.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/lib/commands/query.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/lib/commands/rebuild.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/lib/commands/ll.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/lib/commands/help-search.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/lib/commands/install.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/lib/commands/uninstall.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/lib/commands/unstar.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/lib/commands/whoami.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/lib/commands/help.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/lib/commands/hook.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/lib/commands/init.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/lib/commands/install-ci-test.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/lib/commands/install-test.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/lib/commands/link.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/lib/commands/edit.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/lib/commands/adduser.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/lib/commands/bugs.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/lib/commands/docs.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/lib/commands/shrinkwrap.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/lib/commands/unpublish.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/lib/commands/login.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/lib/commands/logout.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/lib/commands/explore.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/lib/commands/restart.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/lib/commands/run-script.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/lib/commands/sbom.js\n/root/.nvm/versions/node/v22.24.0/lib/node_modules/npm/lib/commands/team.js",
+            "extra": {
+              "tool_name": "bash",
+              "is_error": false
+            }
+          }
+        ]
+      },
+      "metrics": {
+        "prompt_tokens": 1794,
+        "completion_tokens": 165,
+        "cached_tokens": 0,
+        "extra": {
+          "cache_write_tokens": 0,
+          "reasoning_tokens": 108,
+          "pi_total_tokens": 1959
+        }
+      },
+      "llm_call_count": 1,
+      "extra": {
+        "pi_event_id": "dfb9b4e8",
+        "pi_parent_id": "6ef79ea0",
+        "provider": "openrouter",
+        "api": "openai-completions",
+        "response_id": "gen-1797015182-5GyTEzFRPbFJi0yyxXwK",
+        "response_model": null,
+        "stop_reason": "toolUse",
+        "raw_stop_reason": "tool_calls"
+      }
+    },
+    {
+      "step_id": 3,
+      "timestamp": "2026-12-11T18:53:06.560Z",
+      "source": "agent",
+      "model_name": "openrouter/nvidia/nemotron-3.5-lightning:free",
+      "message": "",
+      "reasoning_content": "This seems to be a Node.js environment with npm. Let me look for the actual project code, perhaps related to SQL parsing.",
+      "tool_calls": [
+        {
+          "tool_call_id": "call-ca23e5bb-3195-4403-affa-ab300a1407b3",
+          "function_name": "bash",
+          "arguments": {
+            "command": "ls -la /root/"
+          }
+        }
+      ],
+      "observation": {
+        "results": [
+          {
+            "source_call_id": "call-ca23e5bb-3195-4403-affa-ab300a1407b3",
+            "content": "total 20\ndrwx------ 1 root root   96 Dec 11 18:52 .\ndrwxr-xr-x 1 root root  129 Dec 11 18:52 ..\n-rw-r--r-- 1 root root  859 Dec 11 18:52 .bashrc\ndrwxr-xr-x 1 root root   42 Feb 23  2026 .cache\ndrwxr-xr-x 1 root root   59 Feb 23  2026 .conda\n-rw-r--r-- 1 root root  151 Feb 23  2026 .condarc\ndrwxr-xr-x 3 root root   24 Dec 11 18:52 .config\ndrwxr-xr-x 4 root root   53 Dec 11 18:52 .daytona\n-rw-r--r-- 1 root root   71 Feb 23  2026 .gitconfig\ndrwxr-xr-x 4 root root   72 Dec 11 18:52 .npm\ndrwxr-xr-x 8 root root 4096 Dec 11 18:52 .nvm\ndrwxr-xr-x 3 root root   27 Dec 11 18:52 .pi\n-rw-r--r-- 1 root root  161 Jul  9  2019 .profile\ndrwx------ 2 root root   10 Jan  1  1970 .ssh",
+            "extra": {
+              "tool_name": "bash",
+              "is_error": false
+            }
+          }
+        ]
+      },
+      "metrics": {
+        "prompt_tokens": 3301,
+        "completion_tokens": 55,
+        "cached_tokens": 0,
+        "extra": {
+          "cache_write_tokens": 0,
+          "reasoning_tokens": 26,
+          "pi_total_tokens": 3356
+        }
+      },
+      "llm_call_count": 1,
+      "extra": {
+        "pi_event_id": "69684f14",
+        "pi_parent_id": "cf4ad2ed",
+        "provider": "openrouter",
+        "api": "openai-completions",
+        "response_id": "gen-1797015185-x9DX4wooWciPNdG5V90L",
+        "response_model": null,
+        "stop_reason": "toolUse",
+        "raw_stop_reason": "tool_calls"
+      }
+    },
+    {
+      "step_id": 4,
+      "timestamp": "2026-12-11T18:53:10.077Z",
+      "source": "agent",
+      "model_name": "openrouter/nvidia/nemotron-3.5-lightning:free",
+      "message": "",
+      "reasoning_content": "Let me look at the .pi directory which likely contains the pi coding agent code.",
+      "tool_calls": [
+        {
+          "tool_call_id": "call-caed472d-1108-4937-9b1a-54090083ec82",
+          "function_name": "bash",
+          "arguments": {
+            "command": "ls -la /root/.pi/"
+          }
+        }
+      ],
+      "observation": {
+        "results": [
+          {
+            "source_call_id": "call-caed472d-1108-4937-9b1a-54090083ec82",
+            "content": "total 0\ndrwxr-xr-x 3 root root 27 Dec 11 18:52 .\ndrwx------ 1 root root 96 Dec 11 18:52 ..\ndrwxr-xr-x 2 root root 85 Dec 11 18:53 agent",
+            "extra": {
+              "tool_name": "bash",
+              "is_error": false
+            }
+          }
+        ]
+      },
+      "metrics": {
+        "prompt_tokens": 3759,
+        "completion_tokens": 48,
+        "cached_tokens": 2112,
+        "extra": {
+          "cache_write_tokens": 0,
+          "reasoning_tokens": 17,
+          "pi_total_tokens": 3807
+        }
+      },
+      "llm_call_count": 1,
+      "extra": {
+        "pi_event_id": "05cbb74c",
+        "pi_parent_id": "1788dc8d",
+        "provider": "openrouter",
+        "api": "openai-completions",
+        "response_id": "gen-1797015189-dYJVy8xrFkx6iw3WAY8S",
+        "response_model": null,
+        "stop_reason": "toolUse",
+        "raw_stop_reason": "tool_calls"
+      }
+    },
+    {
+      "step_id": 5,
+      "timestamp": "2026-12-11T18:53:10.252Z",
+      "source": "agent",
+      "model_name": "google/gemini-3.5-flash-lite",
+      "message": "",
+      "metrics": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "cached_tokens": 0,
+        "extra": {
+          "cache_write_tokens": 0,
+          "reasoning_tokens": 0,
+          "pi_total_tokens": 0
+        }
+      },
+      "llm_call_count": 1,
+      "extra": {
+        "pi_event_id": "94a2545e",
+        "pi_parent_id": "402714b6",
+        "provider": "google",
+        "api": "google-generative-ai",
+        "response_id": null,
+        "response_model": null,
+        "stop_reason": "error",
+        "raw_stop_reason": null
+      }
+    }
+  ],
+  "final_metrics": {
+    "total_prompt_tokens": 8854,
+    "total_completion_tokens": 268,
+    "total_cached_tokens": 2112,
+    "total_steps": 5,
+    "extra": {
+      "cache_write_tokens": 0,
+      "reasoning_tokens": 151,
+      "pi_total_tokens": 9122
+    }
+  }
+}

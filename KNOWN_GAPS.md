@@ -1,0 +1,217 @@
+> **DRAFT** (11 Dec 2026). Kept current as findings come in; the event behind each gap is in [notes/LOG.md](notes/LOG.md).
+
+# Known gaps
+
+Each gap names its evidence. Line numbers refer to the working tree on 11 Dec 2026; `plugin/` is still changing. `plugin/src/router.ts` changed on the evening of 11 Dec, so its line numbers in #9, #11, #12 and #16 predate that change and must be re-checked (#23's are current).
+
+## Runs and evidence
+
+1. **Sandbox storage is below the task spec.** Every task requests `storage_mb` 16384, but the Daytona Tier 1 per-sandbox cap is 10 GiB, so every run uses `--override-storage-mb 10240`.
+   - Results come from a smaller disk than the task asks for.
+   - Whether 10 GiB holds every held-out image plus Pi is not verified; the smoke task fit.
+   - The per-sandbox cap comes from the author's Daytona dashboard and is **not independently verifiable** (screenshot, chat only).
+   - Evidence:
+     - `notes/registry-metadata/all_task_meta.json`
+     - Harbor `cli/jobs.py:971-974` (option), `:1869-1870` (applied)
+     - `evidence/smoke/*/*/config.json` (`"override_storage_mb": 10240`)
+     - `scripts/smoke-daytona.sh` (untracked)
+2. **The 9 Dec Codespace evidence is lost, and GitHub's compute is unavailable.**
+   - The first Pi smoke (Google 404 on gemini-2.5-flash-lite) and the first oracle run (reward 1.0) were in the Codespace. Only the notes remain.
+   - On 11 Dec the account was locked "due to a billing issue". Actions runs no longer start; this is observed in run 48777753556's annotation.
+   - The Codespace won't start, and the account's billing state comes from screenshots. Both are **not independently verifiable**. The author's guess that student benefits ended is an inference.
+   - Evidence: `notes/model-facts.md` ("Observed"); `runs/smoke/` doesn't exist on the Mac; `notes/LOG.md` (11 Dec).
+3. **Held-out run folders can't be committed yet.** `.gitignore` excludes `runs/`, but RESULTS.md must be built from committed files (`eval/results.py` reads `runs/A`, `runs/B`, `runs/Best`). Either the ignore rule changes, or the held-out runs are copied out the way the smoke runs were copied to `evidence/smoke/`. Not decided.
+   - Evidence: `.gitignore` ("runs/").
+4. **A provider error looks like a failed fix in Harbor.**
+   - Pi exits 0 in json mode even when the last call failed: `pi-coding-agent/dist/modes/print-mode.js:18`, `:117-139` (exit code 1 only in text mode). So Harbor reports `exception_info: null` and reward 0.
+   - It happened twice before the plugin existed:
+     - 9 Dec: Google 404, one call, reward 0. The run files are lost. The 46 s runtime is **not independently verifiable**.
+     - 11 Dec: 503s, then a 429, reward 0.
+   - `eval/results.py` therefore reads provider errors from Pi's session and flags them.
+   - A plugin that fails to load is different: Pi exits 1, and Harbor raises an exception for the trial, so it is visible.
+     - Pi: `pi-coding-agent/dist/core/extensions/loader.js:541-569`, `dist/main.js:834-842`.
+     - Harbor's Pi command exits with Pi's status (`harbor/agents/installed/pi.py:577-580`). A non-zero status raises (`agents/installed/base.py:1084-1093`), falling back to `NonZeroAgentExitCodeError` (`:1006-1011`).
+   - Evidence: `evidence/smoke/20261211T124235Z__pi-1.8.0__macbre__sql-metadata-553/macbre__sql-metadata-553__BCtztPK/result.json`.
+
+## Model pool
+
+5. **Flash-Lite counts as "strongest" (config A) by price, not by measurement.** Flash-Lite is $0.30 / $2.50 per 1M tokens and Lightning $0.025 / $0.10, so A is the dearer model. No capability comparison was run.
+   - B's tool use under Pi 1.8.0 is untested.
+   - Evidence: `notes/model-facts.md` ("Run pool"); https://openrouter.ai/api/v1/models (read 11 Dec 2026).
+6. **B's reference price is the paid variant's, not what B is billed.** Since the evening of 11 Dec, `policy/policy.yaml` prices `openrouter/nvidia/nemotron-3.5-lightning:free` at the paid id's published price, $0.025 in / $0.10 out (OpenRouter API, read 11 Dec 2026). The runs call `:free`, which charges nothing. Until then the policy priced it at 0.0 on every line.
+   - Cached input is $0.005, published in the models API as `input_cache_read` (policy version 2 on; `evidence/sources/openrouter-models-lightning.md`). The cache-write price is set to the input price: ASSUMED, since none is published.
+   - Providers list $0.02–$0.07 in and $0.096–$0.20 out. Against Flash-Lite that is 12x / 25x at the price used, 15x / 26x at the low end, and 4.3x / 12.5x at the high end (policy comment, `notes/model-facts.md` "Run pool").
+   - RESULTS.md's reference cost for B and Best therefore uses a price nobody paid. Actual spend stays $0.00 (#15).
+   - On 11 Dec, a tutor (Maedot, Slack #all-week-1) answered "Yes ofcourse" to a trainee asking whether provider-reported token usage at published commercial prices may be used for routing economics and the 3x rule. That supports pricing B at its paid rate.
+   - Evidence: `policy/policy.yaml` (Lightning `price_per_mtok_usd`); `notes/model-facts.md` ("Run pool"); `evidence/sources/openrouter-models-lightning.md`.
+7. **B is capped at 50 requests a day.** OpenRouter `:free` models allow 20 requests/minute and 50/day with fewer than 10 credits bought, and "Failed attempts count toward that daily cap".
+   - Whether the cap is per account or per model is not stated.
+   - The smoke run sent 17 requests to Google for one task that never got past reading files, so five held-out tasks on B may not fit in one day.
+   - The plugin doesn't enforce daily caps (`policy/policy.yaml` header comment).
+   - Evidence: `evidence/sources/openrouter-limits.md`, `evidence/sources/openrouter-pricing-faq.md` (read 11 Dec 2026).
+8. **Flash-Lite's free tier is fragile.**
+   - 503 "high demand" errors are retried at most 3 times, with 2, 4 and 8 s delays. A longer spike ends the run.
+   - Pi's session retry does not retry a quota 429 at all (`pi-ai/dist/utils/retry.js:4-28`, `:261-267`).
+   - Since the evening of 11 Dec every config (A, B, Best) runs with `retry.maxRetries` 5 (session retry, for 503 bursts) and `retry.provider.maxRetries` 2 (per-request HTTP retry, 429 included), written to the agent user's `~/.pi/agent/settings.json` by `harbor_agents/routed_pi.py:68`, `:139-145`. The plugin records what Pi will read in `plugin_loaded.pi_retry` (`plugin/src/router.ts:108`, `:231`). TO VERIFY IN A REAL RUN: `pi_retry.found` true and `max_retries` 5.
+   - Provider-level retries happen inside one `before_provider_request`, so the pacer does not space them (backoff 0.5–8 s or the server's retry-after: `pi-ai/dist/utils/provider-retry.js:30-46`, `:77-99`; `api/openai-completions.js:136-141`). Two quick retries after a 429 can land inside the same minute.
+   - On OpenRouter every retry is a request against the `:free` daily cap (#7).
+   - The 15 RPM limit is observed: the 429 body says `limit: 15`.
+   - The 500 requests/day cap comes from AI Studio (9 Dec 16:43). It is **not independently verifiable** (screenshot, chat only), and the plugin doesn't enforce it.
+   - Google says these limits "are not guaranteed" and that daily quotas reset at midnight Pacific.
+   - Evidence: the smoke run's `agent/pi.txt` (`auto_retry_start` events, the 429 body); `notes/model-facts.md:37`, `:46`; `evidence/sources/gemini-rate-limits.md`.
+
+## Plugin
+
+9. **Pacing changes Pi's request timing in all three configs.** The pacer waits before requests even when routing is off. A and B are therefore not plain Pi: they are Pi plus pacing.
+   - The pacer lives in one Pi process, so trials running in parallel on the same key aren't paced together.
+     - PREDICTIONS.md commits to "a shared counter or one trial at a time". No shared counter exists, so runs must use one trial at a time.
+     - The Daytona organisation limits point the same way (#18).
+   - Latency is measured after the wait, so it excludes pacing.
+   - Evidence:
+     - `plugin/src/router.ts:11`, `:161-162`, `:233` (`ROUTER_OFF`)
+     - `plugin/src/router.ts:23-26`, `:250-272`, `:350-353`
+     - `plugin/src/pacer.ts:8-14`
+     - `plugin/test/pacer.test.ts:65` ("pacing applies with ROUTER_OFF=1")
+     - `PREDICTIONS.md` row "parallel runs exceed the rate limit"
+10. **Effort changes are recorded but not applied.** The engine's effort goes into the trace (`chosen.effort`); Pi's default thinking level stays.
+    - A tutor slide ("Effort Rules by Provider", prompt-caching tutorial 1) says that on Gemini the thinking level is part of the cached prefix, so changing effort loses the cache: "price it like a switch".
+      - The slide isn't in the repo, and the claim wasn't checked against Google's docs: **not independently verifiable**.
+      - If the plugin ever applies effort, the switch-cost model would have to price it. Today it doesn't.
+    - Evidence: `plugin/src/trace.ts:105`, `:309`; `plugin/src/router.ts:226`.
+11. **The sub-task level and `/route` are not built.**
+    - The router uses one cache scope, `session`. `CacheTracker.startSubtask` exists but nothing calls it.
+    - A router loaded with `-e` would not run inside a sub-agent. Pi's sub-agent example spawns a separate `pi --mode json -p --no-session` process and doesn't pass `-e` to it.
+    - `/route` doesn't exist, and it couldn't be used in these runs anyway: commands run only from typed or RPC input, and Harbor's `pi --print` sends only the task text. `route.txt` is written at shutdown instead.
+    - Evidence: `plugin/src/router.ts:56-57`, `:74`, `:324`; `plugin/src/estimator.ts:76-82`; `plugin/PI-1.8.0-API.md:44` and the sub-agent note before §5.
+12. **SIGKILL loses the receipt; SIGTERM doesn't.**
+    - `receipt.json`, `receipt.txt` and `route.txt` are written only in `session_shutdown`.
+    - On SIGTERM or SIGHUP, Pi's print mode disposes the runtime before it exits (143 or 129). That emits `session_shutdown`, so the receipt is written.
+    - A second signal before that finishes exits at once, and SIGKILL can't be caught. Either way the receipt is lost.
+    - Trace lines are appended as each call finishes, so they survive in every case.
+    - How Harbor stops Pi at the agent timeout is not verified.
+    - Evidence:
+      - `plugin/src/router.ts:317-325`, `:374-376`
+      - `plugin/src/trace.ts` header (lines 4-10)
+      - `pi-coding-agent/dist/modes/print-mode.js:35-49`, `:145-148`
+      - `dist/core/agent-session-runtime.js:329-336`
+13. **Cache warmth is an estimate built on assumed numbers.**
+    - The minimum cacheable prompt and the cache lifetime are ASSUMED in the policy, for both models.
+    - Implicit-cache lifetime is not published.
+    - Google lists a 4,096-token minimum for Gemini 3.5 to 3.8 Flash; Flash-Lite's minimum isn't on the page that was read.
+    - Google publishes no cache-write premium, so the policy prices written tokens at the input price (ASSUMED).
+    - Evidence: `policy/policy.yaml` (`min_cacheable_prompt_tokens`, `assumed_cache_lifetime_s`, `cache_write`); `plugin/src/estimator.ts:63-69`; `notes/model-facts.md:30`.
+
+## Measurement
+
+14. **The cached-token question is unproven.**
+    - Pi recorded `cacheRead` 18,320–18,358 per call from request 5 on, on the Flash-Lite free tier. Google's pricing page says free-tier context caching is "Not available".
+    - Pi maps `cacheRead` from `cachedContentTokenCount` (`pi-ai/dist/api/google-generative-ai.js:174-176`), but no raw Google response was saved.
+    - PREDICTIONS.md row B commits to checking the field against one raw response per provider. That check hasn't been done.
+    - Until it is, the cache hit rates in RESULTS.md for Flash-Lite are Pi's numbers, not Google's.
+    - `cacheRead` fell by 8 tokens per call four times and by 6 once. The cause was not found.
+    - Evidence: the smoke run's session `.jsonl`; `evidence/sources/gemini-pricing-flash-lite.md` (read 11 Dec 2026).
+15. **Actual spend ($0.00) is stated, not computed.** RESULTS.md says $0.00 because only free tiers were used and no credits were bought. No billing export backs it.
+    - Evidence: `eval/results.py` (`ACTUAL_SPEND`).
+16. **Latency comes from different sources.**
+    - With a trace, latency is the plugin's `latency_ms`, measured after any pacing wait.
+    - Without one (the smoke runs), it is the session entry time minus `message.timestamp`.
+    - The two methods are not calibrated against each other.
+    - Evidence: `eval/results.py` docstring; `plugin/src/router.ts:279-280`, `:350-353`.
+
+## Sandbox and harness (Daytona, Harbor)
+
+17. **Gemini models reach Pi only through a hidden Harbor flag.**
+    - Harbor maps the provider `google` to `gemini`, and Pi 1.8.0 has no `gemini` provider.
+    - Runs pass `--sm` (`--skip-model-parsing-and-provider-mapping`, marked `hidden=True`) so that `google/<model>` reaches Pi unchanged.
+    - The key goes in as `--ae 'GEMINI_API_KEY=${GEMINI_API_KEY}'`, in single quotes so that Harbor expands it.
+    - The flag is undocumented, so a Harbor upgrade may change it. Runs stay on 0.28.0.
+    - Evidence:
+      - Harbor `agents/agent_auth_resolution.py:312` (alias)
+      - `cli/jobs.py:669-678` (option), `:1728-1730` (applied)
+      - `utils/env.py:162`
+      - Pi `pi-coding-agent/dist/core/model-resolver.js:322-330`
+      - `notes/harbor-findings.md`
+18. **The Daytona account fits one held-out task at a time.**
+    - The organisation's caps are 10 vCPU, 10 GiB memory and 30 GiB storage. Every held-out task requests 8192 MB of memory, so two sandboxes at once would need 16 GiB.
+    - Trials therefore run one after another. That also meets the PREDICTIONS.md commitment for the 429 risk (#9).
+    - Worst case: 5 tasks × 3 configs × the 3,000 s agent timeout = 12.5 h of agent time.
+    - How far the $100 credit goes was not computed.
+    - The caps and the credit are from dashboard screenshots: **not independently verifiable**.
+    - Evidence: `notes/registry-metadata/all_task_meta.json` (`memory_mb`, `agent_timeout`); `notes/LOG.md` (11 Dec, Daytona).
+19. **The sandbox network is a whitelist.**
+    - Tier 1 reaches only Daytona's "essential services": npm, PyPI, GitHub, Docker Hub, Gemini, OpenRouter, Groq, Cerebras and Hugging Face are listed.
+    - A task whose setup or tests need another host would fail here but might pass elsewhere, and reward 0 would look like a model failure.
+    - Whether any held-out task needs an unlisted host is not checked.
+    - Evidence: `evidence/sources/daytona-network-limits.md`, `evidence/sources/daytona-whitelist.md`.
+20. **API keys pass through Daytona's API.**
+    - Harbor sends the environment variables with each command it runs in the sandbox, so `GEMINI_API_KEY` and `OPENROUTER_API_KEY` travel through Daytona's API into the sandbox.
+    - Nothing in this repo limits that.
+    - Evidence: Harbor `environments/daytona/environment.py:2102`.
+21. **Sandbox lifetime defaults are not checked against long trials.**
+    - Harbor creates Daytona sandboxes with a 15-minute auto-stop and a 24-hour TTL. It deletes them after the trial (`delete` defaults to true, and the Daytona path deletes even when it is false).
+    - Whether a long agent step (the timeout is 3,000 s) counts as activity for the 15-minute auto-stop is not verified.
+    - Evidence: Harbor `environments/daytona/environment.py:157-158`, `:829-835`; `models/trial/config.py:223`.
+22. **The grader can't open links inside documents.**
+    - On 10 Dec, Abdulhamid (Lead Tutor, Slack #all-announcement) wrote: "the grader cannot open links embedded within documents". He said it about the Delivery challenge's calculation sheets.
+    - These documents cite provider pages by URL (prices, limits, network whitelist).
+    - Since 11 Dec, the lines the numbers depend on are excerpted, with URL and time read, in `evidence/sources/`.
+    - What still can't be checked inside the repo: the Slack quotes, and the AI Studio and Daytona dashboard figures (**not independently verifiable**).
+
+## Estimates
+
+23. **The prompt estimate assumes 4 characters per token; one measured tool result ran at about 2.4.**
+    - The router estimates the next prompt from new tool-result characters ÷ 4.
+    - In the 11 Dec smoke run, one `find` output of 42,695 characters added about 17,539 tokens: 17,661 of prompt growth, less 122 tokens of the previous call's output.
+      - ÷ 4 would give 10,674 tokens.
+      - File-path listings may tokenise worse than prose; only this one result was measured.
+    - An underestimate makes the cost ceiling and the stay-vs-switch numbers low for that call. The next call corrects itself, because the estimate restarts from the reported prompt.
+    - Evidence: the smoke session `.jsonl` (calls 3 and 4); `plugin/src/router.ts:248`, `:256`, `:364` (working tree, 11 Dec evening); `plugin/src/trace.ts:88`; `notes/LOG.md` (11 Dec, prompt sizes).
+
+## Run wiring
+
+24. **The task id comes from the run script, not from Harbor.** Harbor's trial name keeps only the first 32 characters of the task name (`harbor/models/trial/config.py:603-606`), and 3 of the 5 held-out ids are longer: `nesquena__hermes-webui-330_interface` (36), `pyinfra-dev__pyinfra-1679_interface` (35), `sigma67__ytmusicapi-909_interface` (33).
+    - `scripts/run-config.sh:170` passes the full id as `--ae ROUTER_TASK_ID`. `harbor_agents/routed_pi.py:94-111` only cross-checks it against the trial-name prefix and logs a warning on a mismatch; it does not stop the run.
+    - A run started without the script gets the cut prefix as its task id, with a warning.
+25. **The switch-test smoke cannot switch on schedule when it starts on Flash-Lite.** `plugin/engines.switchtest.yaml` makes the rules engine advise a step down after call 2 and a step up after call 4; the policy is unchanged.
+    - From Flash-Lite (tier 2), the step down after call 2 is refused by `step_down_blocked`: it needs 3 progress turns in a row and only 2 turns exist (`plugin/src/decide.ts:166-183`, `:180`; policy `step_down.progress_turns_in_a_row: 3`). The step up after call 4 is already at the top tier.
+    - If the normal rules step down after call 3, the scheduled step up is refused by `no_switch_cooldown` (1 turn < `min_turns_between_switches` 2; `decide.ts:261`).
+    - Starting on Lightning (`scripts/run-config.sh … --switch-test --start lightning`), the step up after call 4 is applied. Shown with the fake Pi against the real policy: `plugin/test/switchtest.test.ts:117-135`. TO VERIFY IN A REAL RUN.
+
+## Observed in real runs
+
+26. **A successful model switch hasn't been observed in a real run yet.**
+    - In the first Harbor run with the plugin (11 Dec 21:51, Best switch test starting on Lightning), the switch to Flash-Lite was applied (`set_model: "ok"`, `call_index` 3). The call on Flash-Lite then failed (HTTP 400 provider error), and Pi stopped.
+    - So nothing yet shows a switched-to model answering, or what a switch costs in cache and latency.
+    - Cause (confirmed by the other session from Pi's source, 11 Dec): Gemini refused the history Lightning had written (#27). No transient error or missing key was involved.
+      - Pi 1.8.0 sends another model's tool calls as plain `functionCall` parts with no thought signature (`pi-ai/dist/api/google-shared.js:159-162`, `:271-281`).
+      - `pi-ai/dist/api/transform-messages.js:85-119` drops other models' signatures. Pi has no placeholder or setting for this.
+      - The 400 text is in the trace: "Function call is missing a thought_signature in functionCall parts" (`…/agent/router/trace.jsonl` line 7; also `…/agent/pi.txt` lines 32-35).
+      - Google documents the requirement in "Thought signatures" (https://aistudio.google.com/docs/thought-signatures.md?generate-content=true, read 11 Dec 2026).
+      - Counted in FAILURES.md as PREDICTIONS.md row C, outcome 1.
+    - Until a switch succeeds in a real run, DESIGN.md §4 (history carried across a switch) and §6 (the change takes effect at the next call) stay TO VERIFY, and CLAIMS.md #6 stays medium.
+    - Evidence: `evidence/smoke/20261211T185149Z__Best-switchtest-lightning__macbre__sql-metadata-553/macbre__sql-metadata-553__KqNeYuw/agent/router/trace.jsonl` lines 7-9; `evidence/smoke/20261211T185149Z__Best-switchtest-lightning__macbre__sql-metadata-553/macbre__sql-metadata-553__KqNeYuw/agent/pi/sessions/*.jsonl`.
+
+## Routing across providers
+
+27. **Best can't step up from Lightning to Flash-Lite once Lightning has made a tool call.** Gemini 3 and later require the thought signature of the first function call in each step of the current turn, and answer HTTP 400 without it. A coding task is one turn (one user message, then tool calls). Source: Google, "Thought signatures", generateContent variant (https://aistudio.google.com/docs/thought-signatures.md?generate-content=true, read 11 Dec 2026), "Signatures in function calling parts".
+    - Pi 1.8.0 keeps a tool call's signature only for the provider and model that made it, and adds nothing for other models' calls: no placeholder, no setting (`pi-ai/dist/api/google-shared.js:159-162`, `:231-233`, `:271-281`; `api/transform-messages.js:85-119`; no placeholder string in any of the three Pi packages).
+    - Observed in the first switch-test smoke: HTTP 400 INVALID_ARGUMENT, "Function call is missing a thought_signature in functionCall parts" (`evidence/smoke/20261211T185149Z__Best-switchtest-lightning__macbre__sql-metadata-553/macbre__sql-metadata-553__KqNeYuw/agent/router/trace.jsonl` line 7). One attempt; Pi retries neither a 400 (provider retry: 408, 409, 429, 5xx, `utils/provider-retry.js:10-23`) nor this message (`utils/retry.js:29-50`, `:261-267`).
+    - Google documents two placeholder signatures for "transferring a trace from a different model" (same page, FAQ 1). They are **not** used: the decision (11 Dec) was no request rewriting.
+    - Instead, policy version 3 adds `requires_thought_signatures` per model (true for Flash-Lite). The `gemini_signature_lock` rule refuses any step up to such a model once the session holds another model's tool calls (`plugin/src/decide.ts:250-269`). It holds against floors and forced step ups too, because the call could only fail.
+    - Consequences:
+      - After Best's first step down, it stays on Lightning for the rest of the task.
+      - A floor (`**/auth/**`, `**/payments/**`) touched after that is not met under version 3. Version 4 ends the session instead (#29).
+      - The trace names `gemini_signature_lock` each time.
+    - A step up across providers is only possible through a fresh-context sub-task, which the plugin doesn't have.
+    - The lock counts tool calls from any other model, not only another provider's, because Pi drops signatures per model.
+    - Untested in a real run: whether Lightning accepts Flash-Lite's history after a step down (the redesigned switch test checks this).
+28. **Pi starts in `/root`, not in the task's repository at `/testbed`.** The task's own scripts use `/testbed` (`solution/solve.sh:5-6` and `tests/test.sh:10-22` in Harbor's task cache for `macbre__sql-metadata-553`), and the task text names no path. In the switch-test smoke, Pi's session cwd was `/root`, and all three Lightning calls looked for the code there (`find /root …`, `ls -la /root/`, `ls -la /root/.pi/`). The 11 Dec Flash-Lite smoke also searched with `find / -name "package.json"`.
+    - Harbor's Pi adapter starts Pi without a working directory (`harbor/agents/installed/pi.py:558-576`), and the task sets no `workdir`.
+    - It applies to A, B and Best alike: every config spends calls finding the repository, which matters most for B's 50 requests a day. Not decided whether to start Pi in `/testbed`.
+    - Evidence: `evidence/smoke/20261211T185149Z__Best-switchtest-lightning__macbre__sql-metadata-553/macbre__sql-metadata-553__KqNeYuw/agent/pi/sessions/*.jsonl` (header `cwd`; the three bash commands).
+29. **Once another model has made a tool call, Best can't step back up to Flash-Lite in that task, and a floor touched after that ends the session (policy version 4).**
+    - The no-step-up part is `gemini_signature_lock` (#27).
+    - From version 4, if a payments/auth floor is touched after that point, the plugin ends the session and writes a `floor_unmet_abort` trace line. It doesn't run below the floor (fail closed).
+    - The cost of failing closed: the task stops wherever it got to, and the verifier scores that state. Version 3 would have kept working on Lightning.
+    - The only way to step up across providers is a sub-task with a fresh context, and the plugin doesn't have one.
+    - TO VERIFY against the version 4 commit (file:line and tests), which isn't committed yet. Not yet seen in a real run.

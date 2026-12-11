@@ -1,40 +1,60 @@
 # trp2-w1-routed-harness
 
-10 Academy TRP2 Week 1, **"The Routed Harness"**: a routing plugin for the Pi coding agent, evaluated on SWE-rebench through Harbor. *The plugin isn't built yet. This repo is the harness and the smoke test.*
+10 Academy TRP2 Week 1, **"The Routed Harness"**: a routing plugin for the Pi coding agent (1.8.0) that picks the model for each LLM call, evaluated on five held-out SWE-rebench tasks through Harbor 0.28.0.
 
-All Docker, Harbor, and Pi runs happen in a **GitHub Codespace** (x86_64 Linux). Nothing here runs on the local Mac.
+**Versions:** Pi 1.8.0 and Harbor 0.28.0, both pinned. Harbor installs the pinned Pi only with `--ak version=1.8.0`; without it Harbor installs `@latest` (`harbor/agents/installed/pi.py:263-282`).
 
-## Pinned versions
+**Where runs happen:** Daytona cloud sandboxes.
+- Harbor runs on a Mac and only orchestrates (`--env daytona`). Docker, Pi and the verifier run in the sandbox.
+- The Daytona account is Tier 1, on $100 of free credit. That comes from the dashboard and is **not independently verifiable**.
+- Sandbox storage is capped at 10 GiB (`--override-storage-mb 10240`), below the tasks' 16 GiB request (KNOWN_GAPS.md #1).
+- Trials run one at a time (KNOWN_GAPS.md #18).
+- The earlier GitHub Codespace setup is no longer used: the account was locked for billing on 11 Dec 2026 (notes/LOG.md).
 
-| Component | Version | Where pinned |
-|---|---|---|
-| Harbor | `0.28.0` | `scripts/setup.sh` (`uv tool install harbor==0.28.0`) |
-| Pi (`@earendil-works/pi-coding-agent`) | `1.8.0` | `scripts/smoke.sh` (`--ak version=1.8.0` → `npm install -g …@1.8.0` in the task container) |
-| uv | `0.13.13` | `scripts/setup.sh` |
-| Python | 3.12 | `.devcontainer/devcontainer.json` base image |
-| Default model | `google/gemini-3.5-flash-lite` | `scripts/smoke.sh` |
+**Pool:** Gemini 3.5 Flash-Lite (Google) and Nemotron 3.5 Lightning `:free` via OpenRouter (NVIDIA), both on free tiers. Configs: **A** = Flash-Lite pinned, **B** = Lightning pinned, **Best** = routing between them. Prices and limits are in notes/model-facts.md.
 
-## Setup (Codespace)
+## Install
 
-1. Add a Codespaces secret `GEMINI_API_KEY` (GitHub → Settings → Codespaces → Secrets) and give this repo access to it.
-2. Create a codespace on this repo (4 cores / 16 GB). `postCreateCommand` runs `scripts/setup.sh`, which installs uv and Harbor, prints versions, and checks `docker info`. It's safe to re-run:
-   ```bash
-   bash scripts/setup.sh
-   ```
+TODO: written once the Harbor agent class (`harbor_agents/`) and the run script exist and are tested.
 
-## Smoke test
+How the plugin gets into Pi: Harbor's `--ak` can't add Pi's `-e` flag. A custom agent class (`--agent module:Class`) therefore uploads `plugin/` and `policy/` and adds `--extension` (DESIGN.md, "How it loads").
 
-```bash
-scripts/smoke.sh <task_id> [model]
-scripts/smoke.sh macbre__sql-metadata-553
-```
-This runs the **oracle** agent, then the **pi** agent (Pi 1.8.0), on one task of `swe-rebench/swe-rebench-leaderboard` with concurrency 1. Output goes to `runs/smoke/<timestamp>__<agent>__<task>/`. Candidate tasks are listed in [notes/smoke-candidates.md](notes/smoke-candidates.md).
+**Plugin status:**
+- Core committed in `d215e3d` (105 tests) and Pi wiring in `0cf289f` (134 tests). Both counts are from the commit messages.
+- Pacing and the agent class are uncommitted.
 
-The default is `google/gemini-3.5-flash-lite`: in the first Codespace smoke run (2026-12-09) the oracle scored 1.0, but Google answered 404 for `gemini-2.5-flash-lite` ("no longer available to new users"), and Harbor still reported 0 exceptions and reward 0. A reward of 0 can therefore hide a provider error: read the trial's `agent/pi.txt` too.
+## Run
 
-The model must be a Pi-native `provider/model-id`. The script passes Harbor's `--sm` so the string reaches Pi unchanged. Without it, Harbor rewrites `google/…` to provider `gemini`, which Pi rejects. See [notes/harbor-findings.md](notes/harbor-findings.md).
+TODO: as above. Smoke test (plain Pi, no plugin): `scripts/smoke-daytona.sh oracle <task_id>` / `scripts/smoke-daytona.sh pi <task_id>`.
 
-## Notes
+Two flags every Gemini run needs (KNOWN_GAPS.md #17):
+- `--sm`: Harbor otherwise renames the provider `google` to `gemini`, which Pi 1.8.0 doesn't have.
+- `--ae 'GEMINI_API_KEY=${GEMINI_API_KEY}'`, in single quotes, so that Harbor expands the variable itself.
 
-- [notes/harbor-findings.md](notes/harbor-findings.md): Pi adapter, `harbor run` flags, and output layout, with source file and line references.
-- [notes/smoke-candidates.md](notes/smoke-candidates.md): three small tasks, chosen from metadata only.
+## Results
+
+`python3 eval/results.py -o RESULTS.md` builds RESULTS.md from the run folders and HELDOUT.md (standard library only).
+
+## Documents
+
+Every fact in these documents names its evidence: a file in this repo where one exists, otherwise a web page or a Slack post. The tutors note that the grader can't open links inside documents (Slack #all-announcement, 10 Dec), so the page lines our numbers depend on are excerpted, dated, in [evidence/sources/](evidence/sources/) (KNOWN_GAPS.md #22).
+
+Run logs under runs/ and evidence/ contain Pi's built-in system prompt as Pi printed it at runtime; no Pi source code is copied into this repository (plugin/ holds only our code and hand-written type declarations citing Pi file:line).
+
+| File | What |
+|---|---|
+| [HELDOUT.md](HELDOUT.md) | The five held-out tasks, as posted |
+| [PREDICTIONS.md](PREDICTIONS.md) | Failure predictions with probabilities |
+| [DESIGN.md](DESIGN.md) | DRAFT: how the plugin loads, pool, engines, routing levels, switch-cost model, compaction, model-change timing |
+| [FAILURES.md](FAILURES.md) | DRAFT: every failure seen, matched to PREDICTIONS.md |
+| [KNOWN_GAPS.md](KNOWN_GAPS.md) | DRAFT: what is missing, assumed or unproven |
+| [POLICY.md](POLICY.md) | DRAFT: the routing policy (version 3, frozen) in plain words, each rule with its code |
+| [CLAIMS.md](CLAIMS.md) | DRAFT: every claim with its evidence and confidence, plus findings nobody asked about |
+| [MEMO.md](MEMO.md) | DRAFT skeleton: the recommendation, after the results |
+| [notes/LOG.md](notes/LOG.md) | Dated event log with evidence paths |
+| [notes/LOG-backfill.md](notes/LOG-backfill.md) | Where each 7–11 Dec log item came from (the author's earlier chats) |
+| [notes/LOG-backfill-check.md](notes/LOG-backfill-check.md) | How each backfill item was checked, and where it was merged |
+| [notes/model-facts.md](notes/model-facts.md) | Prices, limits and model ids, with sources |
+| [notes/harbor-findings.md](notes/harbor-findings.md) | Harbor's Pi adapter and flags, with source references |
+| [evidence/smoke/](evidence/smoke/) | The Daytona smoke runs (oracle, plain Pi, Best switch test), copied byte for byte from runs/ |
+| [evidence/sources/](evidence/sources/) | Dated excerpts of the provider pages our prices and limits come from |

@@ -1,0 +1,5 @@
+Agent 'oracle' does not declare an options_model; leftover kwargs are ignored
+Selected strategy: _DaytonaDirect
+Creating new AsyncDaytona client
+Building environment from /Users/nolawi/.cache/harbor/tasks/packages/swe-rebench/macbre__sql-metadata-553/865181de0b21ed0e3c34cf6711b4c4df2cd79a5c8329f5360816439c89789ec4/environment/Dockerfile
+Collecting main service artifacts
