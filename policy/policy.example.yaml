@@ -1,0 +1,77 @@
+# Routing policy (example). Loaded by plugin/src/policy.ts, which refuses the whole file on any
+# missing, misspelled or unknown key, or a value of the wrong type. Nothing has a default.
+#
+# Model names and prices come only from notes/model-facts.md (Google Gemini API, Standard tier,
+# read 9 Dec 2026). Values marked ASSUMED are not published by the provider; check them against the
+# cached tokens Pi reports (usage.cacheRead) before trusting the estimates.
+# Second provider: not chosen yet (see notes/model-facts.md), so every model here is Google's.
+
+version: 1
+
+models:
+  - id: gemini-3.5-flash-lite
+    provider: google
+    tier: 1
+    price_per_mtok_usd:
+      input: 0.30
+      cached_input: 0.03
+      cache_write: 0.30            # no write premium on Google: written tokens cost the input price
+      output: 2.50
+    min_cacheable_prompt_tokens: 4096   # ASSUMED: Flash-Lite's minimum is not listed; 4,096 is the 3.5-3.8 Flash minimum
+    assumed_cache_lifetime_s: 300       # ASSUMED: implicit-cache lifetime is not published
+
+  - id: gemini-3.8-flash
+    provider: google
+    tier: 2
+    price_per_mtok_usd:
+      input: 0.75                  # until 31 Dec 2026, then 1.50
+      cached_input: 0.075          # until 31 Dec 2026, then 0.15
+      cache_write: 0.75
+      output: 3.75                 # until 31 Dec 2026, then 7.50
+    min_cacheable_prompt_tokens: 4096
+    assumed_cache_lifetime_s: 300       # ASSUMED
+
+  - id: gemini-4-hydrogen
+    provider: google
+    tier: 3
+    price_per_mtok_usd:
+      input: 1.50
+      cached_input: 0.075
+      cache_write: 1.50
+      output: 7.50
+    min_cacheable_prompt_tokens: 4096   # ASSUMED: not published for Gemini 4
+    assumed_cache_lifetime_s: 300       # ASSUMED
+
+cost_ceiling_per_task_usd: 0.50    # example value
+latency_target_ms: 60000           # example value. Rule latency_over_target: if the median of the current
+                                   # model's last 5 calls exceeds this, prefer the cheapest allowed tier
+                                   # (the floor tier) unless a step-up signal fired that turn
+
+# Minimum tier for any task that has edited or written a matching path. Globs are matched against
+# paths relative to the task's working directory: "**" is any number of directories (including none),
+# "*" any characters within one directory, "?" one character.
+floors:
+  - glob: "**/payments/**"
+    min_tier: 3
+  - glob: "**/auth/**"
+    min_tier: 2
+
+# Any one signal at or above its threshold forces at least one tier up (unless already at the top).
+step_up:
+  failed_commands_in_a_row: 3
+  failing_test_runs_in_a_row: 2
+  same_region_edits: 4
+  turns_without_progress: 4
+
+# A step down is one tier at most, and only when all of these hold.
+step_down:
+  progress_turns_in_a_row: 3
+  max_failed_commands_in_a_row: 0
+  max_failing_test_runs_in_a_row: 0
+
+# An advised switch (not one a floor or the cost ceiling requires) is refused when any of these holds.
+no_switch:
+  min_turns_between_switches: 2      # cooldown: fewer turns than this since the last switch
+  min_engine_confidence: 0.55        # the engine's own advice is less confident than this
+  max_step_up_premium_usd: 0.05      # a step up whose next call costs this much more than staying
+  max_step_down_payback_calls: 5     # a step down whose extra cost now takes more calls than this to repay

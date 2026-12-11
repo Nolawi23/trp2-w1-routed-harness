@@ -1,0 +1,28 @@
+# The brief's worked example, as prices: the current model "mid" with cache read at 0.05x input and
+# cache write at 1.25x input; "cheap" at 1/5 of its prices, "dear" at 5x. Invented ids and prices.
+version: 1
+models:
+  - id: cheap
+    provider: brief
+    tier: 1
+    price_per_mtok_usd: { input: 2.0, cached_input: 0.1, cache_write: 2.5, output: 8.0 }
+    min_cacheable_prompt_tokens: 1024
+    assumed_cache_lifetime_s: 300
+  - id: mid
+    provider: brief
+    tier: 2
+    price_per_mtok_usd: { input: 10.0, cached_input: 0.5, cache_write: 12.5, output: 40.0 }
+    min_cacheable_prompt_tokens: 1024
+    assumed_cache_lifetime_s: 300
+  - id: dear
+    provider: brief
+    tier: 3
+    price_per_mtok_usd: { input: 50.0, cached_input: 2.5, cache_write: 62.5, output: 200.0 }
+    min_cacheable_prompt_tokens: 1024
+    assumed_cache_lifetime_s: 300
+cost_ceiling_per_task_usd: 100.0
+latency_target_ms: 30000
+floors: []
+step_up: { failed_commands_in_a_row: 3, failing_test_runs_in_a_row: 2, same_region_edits: 4, turns_without_progress: 4 }
+step_down: { progress_turns_in_a_row: 3, max_failed_commands_in_a_row: 0, max_failing_test_runs_in_a_row: 0 }
+no_switch: { min_turns_between_switches: 2, min_engine_confidence: 0.55, max_step_up_premium_usd: 0.5, max_step_down_payback_calls: 5 }

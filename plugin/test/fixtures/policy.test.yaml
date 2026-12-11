@@ -1,0 +1,42 @@
+# Test policy: invented models and round prices, so tests depend on no real model or price.
+version: 1
+models:
+  - id: small
+    provider: test
+    tier: 1
+    price_per_mtok_usd: { input: 1.0, cached_input: 0.1, cache_write: 1.25, output: 4.0 }
+    min_cacheable_prompt_tokens: 1000
+    assumed_cache_lifetime_s: 300
+  - id: medium
+    provider: test
+    tier: 2
+    price_per_mtok_usd: { input: 3.0, cached_input: 0.3, cache_write: 3.75, output: 12.0 }
+    min_cacheable_prompt_tokens: 1000
+    assumed_cache_lifetime_s: 300
+  - id: large
+    provider: test
+    tier: 3
+    price_per_mtok_usd: { input: 10.0, cached_input: 1.0, cache_write: 12.5, output: 40.0 }
+    min_cacheable_prompt_tokens: 1000
+    assumed_cache_lifetime_s: 300
+cost_ceiling_per_task_usd: 5.0
+latency_target_ms: 30000
+floors:
+  - glob: "**/payments/**"
+    min_tier: 3
+  - glob: "**/auth/**"
+    min_tier: 2
+step_up:
+  failed_commands_in_a_row: 3
+  failing_test_runs_in_a_row: 2
+  same_region_edits: 4
+  turns_without_progress: 4
+step_down:
+  progress_turns_in_a_row: 3
+  max_failed_commands_in_a_row: 0
+  max_failing_test_runs_in_a_row: 0
+no_switch:
+  min_turns_between_switches: 2
+  min_engine_confidence: 0.55
+  max_step_up_premium_usd: 0.5
+  max_step_down_payback_calls: 5
