@@ -14,8 +14,8 @@
  * "task_outcome" (from the task's task_end line, null if Pi never wrote one) and "reward".
  *
  * Besides decisions and task_end, the plugin appends one-off lines: plugin_loaded, load_error, routing_off,
- * usage (a call's usage when routing is off), provider_error (a failed attempt), compaction and
- * handler_error.
+ * usage (a call's usage when routing is off), provider_error (a failed attempt), pace (a wait before a
+ * request, to stay under the model's rpm limit), compaction and handler_error.
  *
  * Every line is validated against the schema before it is written; an invalid line is refused.
  */
@@ -128,6 +128,19 @@ export interface PluginLoadedRecord extends Header<"plugin_loaded"> {
 	engine: string;
 	pi_version: string;
 	routing: "on" | "off";
+	/** The engines config in use; switch_test is true only for the smoke-run schedule. */
+	engines_config_file: string;
+	switch_test: boolean;
+	pi_retry: PiRetrySettings;
+}
+
+/** Pi's retry settings as read from its settings file; null = not set there (Pi's default applies). */
+export interface PiRetrySettings {
+	settings_file: string;
+	found: boolean;
+	max_retries: number | null;
+	base_delay_ms: number | null;
+	provider_max_retries: number | null;
 }
 
 /** The plugin refused to start. task_id is null when ROUTER_TASK_ID itself was missing. */
@@ -147,6 +160,15 @@ export interface UsageRecord extends Header<"usage"> {
 	latency_ms: number | null;
 }
 
+/** Switch test only (engines.switchtest.yaml end_after_calls): the plugin ended the session with ctx.abort(). */
+export interface SwitchTestEndRecord extends Header<"switch_test_end"> {
+	/** The next call, which was not made. */
+	call_index: number;
+	/** The model the session switched to. */
+	model: string;
+	calls_on_model: number;
+}
+
 /** One failed attempt at a call. Pi's auto-retry makes the next attempt with retry + 1. */
 export interface ProviderErrorRecord extends Header<"provider_error"> {
 	call_index: number;
@@ -157,6 +179,19 @@ export interface ProviderErrorRecord extends Header<"provider_error"> {
 	message: string;
 	model: string | null;
 	latency_ms: number | null;
+}
+
+/** The router held a request back to keep this model under its rpm limit (pacer.ts). */
+export interface PaceRecord extends Header<"pace"> {
+	call_index: number;
+	/** 0 for the first attempt at this call. */
+	retry: number;
+	model: string;
+	/** The policy's rpm limit for the model, and the rate the pacer keeps to. */
+	rpm_limit: number;
+	rpm_target: number;
+	spacing_ms: number;
+	wait_ms: number;
 }
 
 export interface CompactionRecord extends Header<"compaction"> {
@@ -181,7 +216,9 @@ export type TraceRecord =
 	| RoutingOffRecord
 	| UsageRecord
 	| ProviderErrorRecord
+	| PaceRecord
 	| CompactionRecord
+	| SwitchTestEndRecord
 	| HandlerErrorRecord;
 
 /** A line of the filled copy: the raw line plus what is only known after the trial. */
@@ -328,6 +365,15 @@ const RAW_SCHEMAS: Readonly<Record<TraceRecord["type"], Spec>> = {
 		engine: str,
 		pi_version: str,
 		routing: oneOf(["on", "off"]),
+		engines_config_file: str,
+		switch_test: bool,
+		pi_retry: obj({
+			settings_file: str,
+			found: bool,
+			max_retries: nullable(count),
+			base_delay_ms: nullable(count),
+			provider_max_retries: nullable(count),
+		}),
 	}),
 	load_error: obj({ ...header("load_error", nullable(str)), problems: list(str, 1) }),
 	routing_off: obj({ ...header("routing_off"), reason: str }),
@@ -341,6 +387,16 @@ const RAW_SCHEMAS: Readonly<Record<TraceRecord["type"], Spec>> = {
 		model: nullable(str),
 		latency_ms: nullable(num({ min: 0 })),
 	}),
+	pace: obj({
+		...header("pace"),
+		call_index: count,
+		retry: count,
+		model: str,
+		rpm_limit: int(1),
+		rpm_target: int(1),
+		spacing_ms: num({ min: 0 }),
+		wait_ms: num({ min: 0 }),
+	}),
 	compaction: obj({
 		...header("compaction"),
 		call_index: count,
@@ -349,6 +405,7 @@ const RAW_SCHEMAS: Readonly<Record<TraceRecord["type"], Spec>> = {
 		scope: str,
 	}),
 	handler_error: obj({ ...header("handler_error"), event: str, message: str }),
+	switch_test_end: obj({ ...header("switch_test_end"), call_index: count, model: str, calls_on_model: int(1) }),
 };
 const RECORD_TYPES = Object.keys(RAW_SCHEMAS);
 
@@ -486,8 +543,14 @@ export class TraceWriter {
 	providerError(fields: Fields<ProviderErrorRecord>): ProviderErrorRecord {
 		return this.#line<ProviderErrorRecord>("provider_error", fields);
 	}
+	pace(fields: Fields<PaceRecord>): PaceRecord {
+		return this.#line<PaceRecord>("pace", fields);
+	}
 	compaction(fields: Fields<CompactionRecord>): CompactionRecord {
 		return this.#line<CompactionRecord>("compaction", fields);
+	}
+	switchTestEnd(fields: Fields<SwitchTestEndRecord>): SwitchTestEndRecord {
+		return this.#line<SwitchTestEndRecord>("switch_test_end", fields);
 	}
 	handlerError(fields: Fields<HandlerErrorRecord>): HandlerErrorRecord {
 		return this.#line<HandlerErrorRecord>("handler_error", fields);

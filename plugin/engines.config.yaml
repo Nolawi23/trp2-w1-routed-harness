@@ -30,3 +30,7 @@ score:
     turns_without_progress: 5
     prefix_tokens: 100000
     files_touched: 10
+
+# Smoke runs only: plugin/engines.switchtest.yaml sets the switch test's advice and when it ends the
+# session (chosen with ROUTER_ENGINE_CONFIG). Always null here, so a real run never follows it.
+switch_test: null

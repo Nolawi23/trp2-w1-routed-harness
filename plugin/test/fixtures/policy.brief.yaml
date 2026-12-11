@@ -8,18 +8,24 @@ models:
     price_per_mtok_usd: { input: 2.0, cached_input: 0.1, cache_write: 2.5, output: 8.0 }
     min_cacheable_prompt_tokens: 1024
     assumed_cache_lifetime_s: 300
+    rpm: 60
+    requires_thought_signatures: false
   - id: mid
     provider: brief
     tier: 2
     price_per_mtok_usd: { input: 10.0, cached_input: 0.5, cache_write: 12.5, output: 40.0 }
     min_cacheable_prompt_tokens: 1024
     assumed_cache_lifetime_s: 300
+    rpm: 60
+    requires_thought_signatures: false
   - id: dear
     provider: brief
     tier: 3
     price_per_mtok_usd: { input: 50.0, cached_input: 2.5, cache_write: 62.5, output: 200.0 }
     min_cacheable_prompt_tokens: 1024
     assumed_cache_lifetime_s: 300
+    rpm: 60
+    requires_thought_signatures: false
 cost_ceiling_per_task_usd: 100.0
 latency_target_ms: 30000
 floors: []

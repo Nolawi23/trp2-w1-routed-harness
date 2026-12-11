@@ -9,8 +9,11 @@ import { createScoreEngine } from "./score.ts";
 import type { Engine } from "./types.ts";
 
 export const ENGINES: Readonly<Record<string, (config: EnginesConfig) => Engine>> = Object.freeze({
-	rules: (config: EnginesConfig) => createRulesEngine(config.rules),
-	score: (config: EnginesConfig) => createScoreEngine(config.score),
+	rules: (config: EnginesConfig) => createRulesEngine(config.rules, config.switch_test),
+	score: (config: EnginesConfig) => {
+		if (config.switch_test) throw new Error('"switch_test" is for the rules engine only');
+		return createScoreEngine(config.score);
+	},
 });
 
 export function createEngine(name: string, config: EnginesConfig): Engine {

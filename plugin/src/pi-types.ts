@@ -7,8 +7,12 @@
  * - pi.setModel(model): Promise<boolean>; false = no auth for the
  *   model's provider                                                 dist/core/extensions/types.d.ts:1352-1356
  * - ctx.cwd, ctx.model, ctx.modelRegistry                            dist/core/extensions/types.d.ts:238-252
+ * - ctx.abort(): stop the agent (used only by the switch test)       dist/core/extensions/types.d.ts:267;
+ *                                                                     dist/core/extensions/runner.js:681-684
  * - ctx.modelRegistry.find(provider, modelId)                        dist/core/model-registry.d.ts:29
  * - AssistantMessage provider/model/usage/stopReason/errorMessage    pi-ai dist/types.d.ts:403-415
+ * - AssistantMessage content: (TextContent|ThinkingContent|ToolCall)[]; ToolCall type "toolCall"
+ *                                                                     pi-ai dist/types.d.ts:401, 289-293
  * - StopReason "stop"|"length"|"toolUse"|"error"|"aborted"|...       pi-ai dist/types.d.ts:338
  * - events: TurnStartEvent 850, TurnEndEvent 856, MessageEndEvent 876, BeforeProviderRequestEvent 718,
  *   AfterProviderResponseEvent 735, SessionCompactEvent 638, SessionShutdownEvent 662,
@@ -26,6 +30,7 @@ export interface PiContextLike {
 	cwd: string;
 	model: PiModelLike | undefined;
 	modelRegistry: { find(provider: string, modelId: string): PiModelLike | undefined };
+	abort(): void;
 }
 
 export interface AssistantMessageLike {
@@ -35,6 +40,8 @@ export interface AssistantMessageLike {
 	usage: PiUsage;
 	stopReason: string;
 	errorMessage?: string;
+	/** Text, thinking and tool-call blocks; only the block types are read. */
+	content?: readonly { type: string }[];
 }
 
 export type MessageLike = AssistantMessageLike | { role: Exclude<string, "assistant"> };

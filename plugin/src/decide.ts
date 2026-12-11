@@ -10,12 +10,18 @@
  *      policy's target, prefer the cheapest allowed tier (the floor tier), unless a step-up signal fired
  *   5. cost ceiling: spend so far in this task + the next call's estimate must fit under the ceiling;
  *      otherwise the highest allowed tier that fits
+ *   5b. gemini_signature_lock: no step up to a model with requires_thought_signatures once the session
+ *      holds tool calls made by another model. Pi 1.8.0 keeps a tool call's thought signature only for
+ *      the provider and model that made it and adds none for the others (pi-ai dist/api/google-shared.js:
+ *      159-162, 231-233, 271-281), and Gemini 3+ answers such a request with HTTP 400 ("Function call is
+ *      missing a thought_signature"). A step up across providers needs a fresh-context sub-task instead.
  *   6. no_switch rules: cooldown, low engine confidence
  *   7. switch-cost check: stay vs switch for the next call
  *
- * Floors are absolute: nothing after step 3 can end below the floor, and a run below its floor must
- * switch up. The cost ceiling overrides everything but floors. Steps 6 and 7 can only veto a switch
- * that neither the floor nor the ceiling requires.
+ * Floors are absolute, except against step 5b: a run below its floor must switch up, unless the switch
+ * would send another model's tool calls to a model that rejects them (the call could only fail). The
+ * cost ceiling overrides everything but floors. Steps 6 and 7 can only veto a switch that neither the
+ * floor nor the ceiling requires.
  *
  * The result names the rule that settled the outcome and every rule that fired, so one JSON line per
  * decision carries what R8 asks for on the decision side.
@@ -44,6 +50,7 @@ export const RULE_IDS = [
 	"floor",
 	"latency_over_target",
 	"cost_ceiling",
+	"gemini_signature_lock",
 	"no_switch_cooldown",
 	"no_switch_low_confidence",
 	"switch_cost_step_up_premium",
@@ -77,6 +84,8 @@ export interface DecideInput {
 	/** Cache scope of this session (see estimator.ts). */
 	scope: string;
 	now_ms: number;
+	/** Every model ("provider/id") that has made a tool call in this session, in first-call order. */
+	tool_call_models: readonly string[];
 }
 
 export interface Decision {
@@ -236,6 +245,28 @@ export function decide(input: DecideInput): Decision {
 				: `${why}; no tier at or above the floor fits; cheapest allowed: ${chosen.tier}`,
 		);
 		if (chosen.tier !== currentTier) forced = true;
+	}
+
+	// 5b. A step up must not send another model's tool calls to a model that requires thought signatures.
+	if (tier > currentTier) {
+		const lockedBy = (model: PolicyModel): string[] =>
+			model.requires_thought_signatures ? input.tool_call_models.filter((m) => m !== modelKey(model)) : [];
+		const target = modelFor(tier);
+		const others = lockedBy(target);
+		if (others.length > 0) {
+			let allowed = currentTier;
+			for (let t = tier - 1; t > currentTier; t--) {
+				if (lockedBy(modelFor(t)).length === 0) {
+					allowed = t;
+					break;
+				}
+			}
+			settle(
+				"gemini_signature_lock",
+				allowed,
+				`${modelKey(target)} requires thought signatures and the session holds tool calls from ${others.join(", ")}, which Pi sends without one (HTTP 400); a step up across providers needs a fresh-context sub-task`,
+			);
+		}
 	}
 
 	// Price the proposed switch before anything can veto it (R3).

@@ -19,6 +19,8 @@ models:
       output: 2.50
     min_cacheable_prompt_tokens: 4096   # ASSUMED: Flash-Lite's minimum is not listed; 4,096 is the 3.5-3.8 Flash minimum
     assumed_cache_lifetime_s: 300       # ASSUMED: implicit-cache lifetime is not published
+    rpm: 60                         # ASSUMED example limit
+    requires_thought_signatures: true   # Gemini 3 and later: function calls need thought signatures (example)
 
   - id: gemini-3.8-flash
     provider: google
@@ -30,6 +32,8 @@ models:
       output: 3.75                 # until 31 Dec 2026, then 7.50
     min_cacheable_prompt_tokens: 4096
     assumed_cache_lifetime_s: 300       # ASSUMED
+    rpm: 60                         # ASSUMED example limit
+    requires_thought_signatures: true   # Gemini 3 and later: function calls need thought signatures (example)
 
   - id: gemini-4-hydrogen
     provider: google
@@ -41,6 +45,8 @@ models:
       output: 7.50
     min_cacheable_prompt_tokens: 4096   # ASSUMED: not published for Gemini 4
     assumed_cache_lifetime_s: 300       # ASSUMED
+    rpm: 60                         # ASSUMED example limit
+    requires_thought_signatures: true   # Gemini 3 and later: function calls need thought signatures (example)
 
 cost_ceiling_per_task_usd: 0.50    # example value
 latency_target_ms: 60000           # example value. Rule latency_over_target: if the median of the current

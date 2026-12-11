@@ -20,6 +20,7 @@ const input = (overrides: Partial<DecideInput> = {}): DecideInput => ({
 	cache: new CacheTracker(),
 	scope: "s",
 	now_ms: 1_000_000,
+	tool_call_models: [],
 	...overrides,
 });
 

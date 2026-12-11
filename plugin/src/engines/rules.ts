@@ -7,6 +7,12 @@
  *
  * The thresholds come from plugin/engines.config.yaml (engine tuning, not policy). The policy's
  * step_up / step_down rules are enforced separately in decide.ts whatever engine is plugged in.
+ *
+ * Switch test (smoke runs only, engines.switchtest.yaml): until the session's tier first changes, the
+ * engine advises one tier in the `advise` direction at every decision, with confidence 1, whatever the
+ * signals say; after that, one tier in the `after_switch` direction ("rules": its normal advice). The
+ * policy still decides whether a move happens (decide.ts). The router ends the session after
+ * `end_after_calls` calls on the new model (router.ts).
  */
 import type { Engine, Features, Suggestion } from "./types.ts";
 
@@ -20,12 +26,40 @@ export interface RulesEngineConfig {
 	step_down_after_progress_turns: number;
 }
 
+export interface SwitchTestConfig {
+	/** Advised at every decision until the first switch. */
+	advise: "down" | "up";
+	/** Advised at every decision after the first switch; "rules" = the engine's normal advice. */
+	after_switch: "down" | "up" | "rules";
+	/** The router ends the session (ctx.abort) after this many calls on the switched-to model. */
+	end_after_calls: number;
+}
+
 type StepUpSignal = keyof RulesEngineConfig["step_up"];
 
-export function createRulesEngine(config: Readonly<RulesEngineConfig>): Engine {
+export function createRulesEngine(config: Readonly<RulesEngineConfig>, switchTest: Readonly<SwitchTestConfig> | null = null): Engine {
+	let startTier: number | null = null;
 	return {
-		name: "rules",
+		name: switchTest ? "rules+switch_test" : "rules",
 		suggest(f: Readonly<Features>): Suggestion {
+			if (switchTest) {
+				startTier ??= f.current_tier;
+				const switched = f.current_tier !== startTier;
+				const move = switched ? switchTest.after_switch : switchTest.advise;
+				if (move !== "rules") {
+					const wanted = move === "down" ? f.current_tier - 1 : f.current_tier + 1;
+					const tier = Math.min(Math.max(wanted, 1), f.max_tier);
+					return {
+						tier,
+						effort: "medium",
+						confidence: 1,
+						reasons: [
+							`switch test: advise ${move} ${switched ? "after the switch" : "until the first switch"}`,
+							tier === wanted ? `advise tier ${tier}` : `already at tier ${f.current_tier}; tiers run 1..${f.max_tier}`,
+						],
+					};
+				}
+			}
 			const crossed = (Object.keys(config.step_up) as StepUpSignal[]).filter((k) => f[k] >= config.step_up[k]);
 			if (crossed.length > 0) {
 				const atTop = f.current_tier >= f.max_tier;

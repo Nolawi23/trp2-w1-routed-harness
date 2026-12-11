@@ -138,6 +138,7 @@ describe("swapping engines changes nothing in the policy code", () => {
 				cache: new CacheTracker(),
 				scope: "s",
 				now_ms: 0,
+				tool_call_models: [],
 			});
 			assert.equal(decision.engine.name, name);
 			assert.ok(decision.to.tier >= 2, `${name}: below the auth floor`);

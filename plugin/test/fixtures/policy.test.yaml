@@ -7,18 +7,24 @@ models:
     price_per_mtok_usd: { input: 1.0, cached_input: 0.1, cache_write: 1.25, output: 4.0 }
     min_cacheable_prompt_tokens: 1000
     assumed_cache_lifetime_s: 300
+    rpm: 60
+    requires_thought_signatures: false
   - id: medium
     provider: test
     tier: 2
     price_per_mtok_usd: { input: 3.0, cached_input: 0.3, cache_write: 3.75, output: 12.0 }
     min_cacheable_prompt_tokens: 1000
     assumed_cache_lifetime_s: 300
+    rpm: 60
+    requires_thought_signatures: false
   - id: large
     provider: test
     tier: 3
     price_per_mtok_usd: { input: 10.0, cached_input: 1.0, cache_write: 12.5, output: 40.0 }
     min_cacheable_prompt_tokens: 1000
     assumed_cache_lifetime_s: 300
+    rpm: 60
+    requires_thought_signatures: false
 cost_ceiling_per_task_usd: 5.0
 latency_target_ms: 30000
 floors:

@@ -3,8 +3,8 @@
  * of the code, so each threshold and weight exists in one place.
  */
 import { readFileSync } from "node:fs";
-import { checkSpec, constant, deepFreeze, int, num, obj, parseYamlText, type Problem, type Spec } from "../schema.ts";
-import type { RulesEngineConfig } from "./rules.ts";
+import { checkSpec, constant, deepFreeze, int, nullable, num, obj, oneOf, parseYamlText, type Problem, type Spec } from "../schema.ts";
+import type { RulesEngineConfig, SwitchTestConfig } from "./rules.ts";
 import type { ScoreEngineConfig, ScoredFeature } from "./score.ts";
 
 export const ENGINES_CONFIG_VERSION = 1;
@@ -13,6 +13,13 @@ export interface EnginesConfig {
 	version: typeof ENGINES_CONFIG_VERSION;
 	rules: RulesEngineConfig;
 	score: ScoreEngineConfig;
+	/**
+	 * Smoke runs only (plugin/engines.switchtest.yaml, chosen with ROUTER_ENGINE_CONFIG): the moves the
+	 * rules engine advises, so a run shows a switch end to end, and when the plugin ends the session.
+	 * null in the real config. The policy still decides: decide.ts applies its step rules, floors, locks
+	 * and vetoes to this advice.
+	 */
+	switch_test: SwitchTestConfig | null;
 }
 
 export class EnginesConfigError extends Error {
@@ -49,6 +56,9 @@ const SCHEMA: Spec = obj({
 		weights: perFeature(num({ min: 0, max: 1 })),
 		saturation: perFeature(num({ min: 0, minExclusive: true })),
 	}),
+	switch_test: nullable(
+		obj({ advise: oneOf(["down", "up"]), after_switch: oneOf(["down", "up", "rules"]), end_after_calls: int(1) }),
+	),
 });
 
 export function validateEnginesConfig(raw: unknown): EnginesConfig {

@@ -31,6 +31,7 @@ export class FakePi implements PiApiLike {
 	handlers = new Map<string, Handler[]>();
 	setModelCalls: string[] = [];
 	setModelResult = true;
+	aborts = 0;
 	ctx: PiContextLike;
 
 	constructor(start: PiModelLike = REGISTRY[0], cwd = "/work") {
@@ -38,6 +39,9 @@ export class FakePi implements PiApiLike {
 			cwd,
 			model: start,
 			modelRegistry: { find: (provider, id) => REGISTRY.find((m) => m.provider === provider && m.id === id) },
+			abort: () => {
+				this.aborts++;
+			},
 		};
 	}
 
@@ -71,13 +75,20 @@ export const usageOf = (input: number, output: number, cacheRead = 0, cacheWrite
 	cost: { total: cost },
 });
 
-export const assistant = (pi: FakePi, usage: PiUsage, stopReason = "toolUse", errorMessage?: string): AssistantMessageLike => ({
+export const assistant = (
+	pi: FakePi,
+	usage: PiUsage,
+	stopReason = "toolUse",
+	errorMessage?: string,
+	toolCalls = 0,
+): AssistantMessageLike => ({
 	role: "assistant",
 	provider: pi.ctx.model?.provider ?? "none",
 	model: pi.ctx.model?.id ?? "none",
 	usage,
 	stopReason,
 	...(errorMessage === undefined ? {} : { errorMessage }),
+	content: [{ type: "text" }, ...Array.from({ length: toolCalls }, () => ({ type: "toolCall" }))],
 });
 
 export const bash = (command: string, exitCode: number, output = ""): ToolResultLike => ({
@@ -111,6 +122,8 @@ export interface Harness {
 	clock: Clock;
 	dir: string;
 	stderr: string[];
+	/** Every pacing wait the router asked for, in ms (the fake sleep moves the clock instead). */
+	sleeps: number[];
 	lines(): Record<string, any>[];
 }
 
@@ -119,16 +132,22 @@ export function harness(env: Partial<Record<string, string>> = {}, deps: Partial
 	const pi = new FakePi(start);
 	const clock = new Clock();
 	const stderr: string[] = [];
+	const sleeps: number[] = [];
 	const router = startRouter(pi, {
-		env: { ROUTER_POLICY: FIXTURE, ROUTER_ENGINE: "rules", ROUTER_TRACE_DIR: dir, ROUTER_TASK_ID: "task-1", ...env },
+		// PI_CODING_AGENT_DIR: an empty folder, so tests never read this machine's ~/.pi/agent
+		env: { ROUTER_POLICY: FIXTURE, ROUTER_ENGINE: "rules", ROUTER_TRACE_DIR: dir, ROUTER_TASK_ID: "task-1", PI_CODING_AGENT_DIR: join(dir, "pi-agent"), ...env },
 		parseYaml,
 		piVersion: "1.8.0",
 		enginesConfigFile: ENGINES_CONFIG,
 		now: clock.now,
 		stderr: (text) => stderr.push(text),
+		sleep: async (ms) => {
+			sleeps.push(ms);
+			clock.tick(ms);
+		},
 		...deps,
 	});
-	return { pi, router, clock, dir, stderr, lines: () => readTrace(dir) };
+	return { pi, router, clock, dir, stderr, sleeps, lines: () => readTrace(dir) };
 }
 
 export const readTrace = (dir: string): Record<string, any>[] =>
@@ -151,7 +170,7 @@ export async function call(h: Harness, spec: CallSpec = {}): Promise<void> {
 	clock.tick(50); // turn_start -> request
 	await pi.emit("before_provider_request", { payload: {} });
 	clock.tick(spec.latencyMs ?? 1_000);
-	const message = assistant(pi, spec.usage ?? usageOf(2_000, 300), spec.stopReason ?? "toolUse");
+	const message = assistant(pi, spec.usage ?? usageOf(2_000, 300), spec.stopReason ?? "toolUse", undefined, spec.tools?.length ?? 0);
 	await pi.emit("message_end", { message });
 	for (const tool of spec.tools ?? []) await pi.emit("tool_result", tool);
 	await pi.emit("turn_end", { turnIndex: 0, message });

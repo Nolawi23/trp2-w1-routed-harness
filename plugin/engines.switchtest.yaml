@@ -1,0 +1,49 @@
+# SMOKE RUNS ONLY (requirement 9 switch test): the same engine tuning as engines.config.yaml, plus a
+# switch_test section. Chosen with ROUTER_ENGINE_CONFIG=<path to this file>; the plugin records the file
+# in plugin_loaded. The policy is unchanged and still decides (decide.ts).
+#
+# Direction: start on Flash-Lite (tier 2) and step DOWN to Lightning. The other way, Lightning to
+# Flash-Lite, is refused by the policy's gemini_signature_lock once Lightning has made tool calls.
+# The step down happens only through the policy's step_down rule (decide.ts:166-183): 3 progress turns in
+# a row (a successful edit or write, or a changed test result) and no failures. The engine config can't
+# bypass that; it only makes the engine advise "down" at every decision, so the step down comes at the
+# first decision where the policy allows it (the normal rules engine would advise "up" instead when
+# same_region_edits reaches its threshold). The only other ways down, latency_over_target and the
+# cost ceiling, depend on the run, not on this file.
+# After the switch it advises "up", which the gemini_signature_lock refuses (recorded in the trace),
+# and the plugin ends the session after end_after_calls calls on Lightning (switch_test_end line).
+# test/switchtest.test.ts checks that everything but switch_test matches engines.config.yaml.
+
+version: 1
+
+# Engine "rules": thresholds on run signals, relative to the current tier.
+rules:
+  step_up:                          # any one at or over its threshold: advise one tier up
+    failed_commands_in_a_row: 2
+    failing_test_runs_in_a_row: 2
+    same_region_edits: 3
+    turns_without_progress: 3
+  step_down_after_progress_turns: 3 # this many progress turns in a row, no failures: advise one tier down
+
+# Engine "score": hand-weighted linear score. Each feature counts as min(value / saturation, 1) times its
+# weight; weights must sum to 1. The 0..1 score is cut into equal bands, one per tier.
+score:
+  weights:
+    failed_commands_in_a_row: 0.25
+    failing_test_runs_in_a_row: 0.25
+    same_region_edits: 0.15
+    turns_without_progress: 0.15
+    prefix_tokens: 0.10
+    files_touched: 0.10
+  saturation:
+    failed_commands_in_a_row: 3
+    failing_test_runs_in_a_row: 3
+    same_region_edits: 4
+    turns_without_progress: 5
+    prefix_tokens: 100000
+    files_touched: 10
+
+switch_test:
+  advise: down          # until the first switch, at every decision: one tier down (confidence 1)
+  after_switch: up      # after it: one tier up, refused by gemini_signature_lock
+  end_after_calls: 2    # then end the session after 2 calls on the new model (few free Lightning requests)

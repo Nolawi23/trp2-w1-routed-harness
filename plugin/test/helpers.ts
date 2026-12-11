@@ -10,6 +10,7 @@ export const FIXTURE = fileURLToPath(new URL("./fixtures/policy.test.yaml", impo
 export const BRIEF = fileURLToPath(new URL("./fixtures/policy.brief.yaml", import.meta.url));
 export const ENGINES_CONFIG = fileURLToPath(new URL("../engines.config.yaml", import.meta.url));
 export const EXAMPLE = fileURLToPath(new URL("../../policy/policy.example.yaml", import.meta.url));
+export const POLICY = fileURLToPath(new URL("../../policy/policy.yaml", import.meta.url));
 
 /** yaml 2.9.0's parse(), the same library and version Pi 1.8.0 bundles. */
 export const parseYaml = (text: string): unknown => YAML.parse(text);

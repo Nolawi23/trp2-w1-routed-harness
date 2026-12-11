@@ -10,8 +10,9 @@
  */
 import { readFileSync } from "node:fs";
 import { globProblem } from "./glob.ts";
-import { checkSpec, constant, deepFreeze, int, list, num, obj, parseYamlText, type Problem, type Spec, str } from "./schema.ts";
+import { bool, checkSpec, deepFreeze, int, list, num, obj, parseYamlText, type Problem, type Spec, str } from "./schema.ts";
 
+/** The lowest policy version; a policy file raises its version whenever one of its values changes. */
 export const POLICY_VERSION = 1;
 
 /** USD per 1M tokens. */
@@ -33,6 +34,13 @@ export interface PolicyModel {
 	min_cacheable_prompt_tokens: number;
 	/** Assumed time a cached prefix stays usable after the last call. */
 	assumed_cache_lifetime_s: number;
+	/** The provider's requests-per-minute limit for this model; the plugin paces below it (pacer.ts). */
+	rpm: number;
+	/** The provider rejects a function call in the current turn that has no thought signature (Gemini 3
+	 * and later: HTTP 400). Pi keeps a tool call's signature only for the model that made it, so a step up
+	 * to such a model is refused once the session holds another model's tool calls (decide.ts,
+	 * gemini_signature_lock). */
+	requires_thought_signatures: boolean;
 }
 
 export interface Floor {
@@ -66,7 +74,9 @@ export interface NoSwitchRule {
 }
 
 export interface Policy {
-	version: typeof POLICY_VERSION;
+	/** The policy file's own version (an integer >= POLICY_VERSION), raised whenever a value changes.
+	 * Traces and receipts record it, so a run shows which prices and rules it used. */
+	version: number;
 	models: readonly PolicyModel[];
 	cost_ceiling_per_task_usd: number;
 	latency_target_ms: number;
@@ -95,7 +105,7 @@ export class PolicyError extends Error {
 const price = num({ min: 0 });
 
 const SCHEMA: Spec = obj({
-	version: constant(POLICY_VERSION),
+	version: int(POLICY_VERSION),
 	models: list(
 		obj({
 			id: str,
@@ -104,6 +114,8 @@ const SCHEMA: Spec = obj({
 			price_per_mtok_usd: obj({ input: price, cached_input: price, cache_write: price, output: price }),
 			min_cacheable_prompt_tokens: int(0),
 			assumed_cache_lifetime_s: int(0),
+			rpm: int(1),
+			requires_thought_signatures: bool,
 		}),
 		1,
 	),

@@ -1,0 +1,108 @@
+# Routing policy for the runs (configurations A, B and Best). policy.example.yaml stays for the tests.
+# Loaded by plugin/src/policy.ts, which refuses the whole file on any missing, misspelled or unknown
+# key, or a value of the wrong type. Nothing has a default.
+#
+# Model ids are Pi 1.8.0's catalog ids (pi-ai dist/providers/data/*.json in the npm-packed package).
+# Prices are list prices per million tokens; sources and dates are in notes/model-facts.md.
+# Values marked ASSUMED are not published; check them against what Pi reports (usage.cacheRead).
+# rpm is the provider's requests-per-minute limit; the plugin paces at floor(0.8 x rpm) (pacer.ts).
+# Daily caps are not enforced by the plugin: OpenRouter :free allows 50 requests/day (1,000/day after
+# 10 credits bought) and the Gemini free tier 500/day for Flash-Lite (see notes/model-facts.md).
+# Pi's retries (settings.json, written by harbor_agents/routed_pi.py) also spend these caps: OpenRouter
+# counts failed attempts toward the :free daily cap (openrouter.ai/pricing, FAQ, read 11 Dec 2026);
+# scripts/run-config.sh reads OpenRouter's count before each B or Best run.
+#
+# Version history (all 11 Dec 2026, before any held-out run):
+#   1: ran only in the first switch-test smoke.
+#   2: Lightning cached_input 0.025 (ASSUMED) -> 0.005 (published).
+#   3: requires_thought_signatures per model (gemini_signature_lock in decide.ts). FROZEN: this version is
+#      used, unchanged, for every held-out run of A, B and Best.
+#
+# Smoke run used for the evidence below (Flash-Lite pinned, free tier, 11 Dec 2026):
+#   SMOKE = runs/smoke-daytona/20261211T124235Z__pi-1.8.0__macbre__sql-metadata-553/macbre__sql-metadata-553__BCtztPK/agent/pi.txt
+
+version: 3
+
+models:
+  # Tier 1: NVIDIA Nemotron 3.5 Lightning, free variant on OpenRouter.
+  # Pi catalog: openrouter.json "chat:nvidia/nemotron-3.5-lightning:free", cost 0/0/0/0.
+  # The runs call the ":free" id, but the prices below are the published PAID price of the same model
+  # (nvidia/nemotron-3.5-lightning, no ":free"), so that cost comparisons and the step-up premium /
+  # step-down payback rules see a real price gap, not a free model against a paid one.
+  # Price gap to Flash-Lite (0.30 / 2.50): at the price used, 12x input and 25x output;
+  # across the provider range on the model page, 15x / 26x at the low end (0.02 / 0.096)
+  # and 4.3x / 12.5x at the high end (0.07 / 0.20). Cached input: 6x (0.03 against 0.005).
+  # Sources: notes/model-facts.md; evidence/sources/openrouter-models-lightning.md.
+  - id: nvidia/nemotron-3.5-lightning:free
+    provider: openrouter
+    tier: 1
+    price_per_mtok_usd:
+      input: 0.025                 # OpenRouter API price for nvidia/nemotron-3.5-lightning (read 11 Dec 2026)
+      cached_input: 0.005          # OpenRouter models API "input_cache_read": "0.000000005" per token (read 11 Dec 2026
+                                   # 18:46 UTC; evidence/sources/openrouter-models-lightning.md)
+      cache_write: 0.025           # ASSUMED: the models API lists no cache-write price; same as input
+      output: 0.10                 # OpenRouter API price for nvidia/nemotron-3.5-lightning (read 11 Dec 2026)
+    min_cacheable_prompt_tokens: 1024   # ASSUMED: OpenRouter does not publish caching for this endpoint
+    assumed_cache_lifetime_s: 300       # ASSUMED
+    rpm: 20                             # OpenRouter :free models: 20 requests/minute (limits page, read 11 Dec 2026)
+    requires_thought_signatures: false  # OpenAI-style chat completions via OpenRouter: no thought signatures
+
+  # Tier 2: Google Gemini 3.5 Flash-Lite (Gemini API, Standard tier, paid list prices).
+  # Pi catalog: google.json "chat:gemini-3.5-flash-lite", cost 0.3/2.5/0.03/0.
+  - id: gemini-3.5-flash-lite
+    provider: google
+    tier: 2
+    price_per_mtok_usd:
+      input: 0.30                  # Google pricing page, paid tier (read 11 Dec 2026)
+      cached_input: 0.03           # "context caching price" on the same page
+      cache_write: 0.30            # documented: no write premium on Gemini, written tokens cost the input price (notes/model-facts.md)
+      output: 2.50                 # Google pricing page, paid tier
+    min_cacheable_prompt_tokens: 4096   # ASSUMED: Flash-Lite's minimum is not listed; 4,096 is the 3.5-3.8 Flash minimum
+    assumed_cache_lifetime_s: 300       # ASSUMED: implicit-cache lifetime is not published
+    # rpm 15: AI Studio rate-limit page for this project, free tier (read 9 Dec 2026), and the 429 at
+    # SMOKE line 141: RESOURCE_EXHAUSTED, "limit: 15", quotaId GenerateRequestsPerMinutePerProjectPerModel-FreeTier.
+    # Caching on this tier: SMOKE reported cacheRead 110,032 of 149,591 prompt tokens (cacheWrite 0).
+    # Whether the free tier discounted those tokens is unknown.
+    rpm: 15
+    # Gemini 3 and later reject a function call in the current turn without its thought signature (HTTP 400):
+    # Google, "Thought signatures" (aistudio.google.com/docs/thought-signatures.md?generate-content=true,
+    # read 11 Dec 2026). Observed: the first switch-test smoke, Lightning -> Flash-Lite at call 3, got
+    # 400 INVALID_ARGUMENT "Function call is missing a thought_signature in functionCall parts"
+    # (runs/smoke-switchtest/20261211T185149Z__Best-switchtest-lightning__macbre__sql-metadata-553/macbre__sql-metadata-553__KqNeYuw (copy: evidence/smoke/...), agent/router/trace.jsonl line 7).
+    # Pi 1.8.0 sends other models' tool calls without one (pi-ai dist/api/google-shared.js:159-162, 271-281).
+    requires_thought_signatures: true
+
+# Reason: about 1.5x a long all-Flash-Lite task (~60 calls x ~30K-token prompts, uncached, ~$0.60 at list price).
+cost_ceiling_per_task_usd: 1.00
+# Reason: about 10x the observed median. In SMOKE the median gap from a successful call's start to the
+# next message was at most 0.85 s (n=9, range 0.67-3.19 s; the gaps include tool time, so these are upper
+# bounds). A median over the last 5 calls (pacing waits excluded) above 10 s means the endpoint is congested.
+latency_target_ms: 10000
+
+# Minimum tier once the task has edited or written a matching path (paths relative to the task's
+# working directory; "**/" also matches the top level, so "**/payments/**" covers payments/**).
+floors:
+  - glob: "**/payments/**"
+    min_tier: 2
+  - glob: "**/auth/**"
+    min_tier: 2
+
+# Any one signal at or above its threshold forces at least one tier up (unless already at the top).
+step_up:
+  failed_commands_in_a_row: 3
+  failing_test_runs_in_a_row: 2
+  same_region_edits: 4
+  turns_without_progress: 4
+
+# A step down is one tier at most, and only when all of these hold.
+step_down:
+  progress_turns_in_a_row: 3
+  max_failed_commands_in_a_row: 0
+  max_failing_test_runs_in_a_row: 0
+
+# An advised switch (not one a floor or the cost ceiling requires) is refused when any of these holds.
+no_switch:
+  min_turns_between_switches: 2      # cooldown: fewer turns than this since the last switch
+  min_engine_confidence: 0.55        # the engine's own advice is less confident than this
+  max_step_up_premium_usd: 0.05      # a step up whose next call costs this much more than staying
+  max_step_down_payback_calls: 5     # a step down whose extra cost now takes more calls than this to repay

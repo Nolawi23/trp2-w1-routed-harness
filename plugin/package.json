@@ -1,6 +1,6 @@
 {
   "name": "trp2-w1-routing-plugin",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Pi 1.8.0 extension that routes each LLM call between model tiers under a separate policy file.",
   "type": "module",

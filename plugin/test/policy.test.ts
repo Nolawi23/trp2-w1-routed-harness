@@ -4,7 +4,7 @@ import { describe, test } from "node:test";
 import YAML from "yaml";
 import { yamlParserFromPi } from "../src/pi-yaml.ts";
 import { loadPolicyFile, maxTier, parsePolicy, PolicyError, requireModel } from "../src/policy.ts";
-import { EXAMPLE, FIXTURE, fixtureData, fixtureText, loadFixture, loadVariant, parseYaml, SMALL } from "./helpers.ts";
+import { EXAMPLE, FIXTURE, POLICY, fixtureData, fixtureText, loadFixture, loadVariant, parseYaml, SMALL } from "./helpers.ts";
 
 /** Expect the loader to refuse `text`, naming `key`, with `fragment` in the message. */
 function expectRefusal(text: string, key: string, fragment: string): PolicyError {
@@ -43,6 +43,25 @@ describe("policy loader accepts", () => {
 		const policy = loadPolicyFile(EXAMPLE, parseYaml);
 		assert.equal(policy.version, 1);
 		assert.equal(maxTier(policy), 3);
+	});
+
+	test("the run policy in policy/policy.yaml: two tiers, price-ordered, with rpm limits", () => {
+		const policy = loadPolicyFile(POLICY, parseYaml);
+		assert.equal(policy.version, 3, "version 3: frozen for the held-out runs");
+		assert.deepEqual(policy.models[0].price_per_mtok_usd, { input: 0.025, cached_input: 0.005, cache_write: 0.025, output: 0.1 });
+		assert.deepEqual(
+			policy.models.map((m) => m.requires_thought_signatures),
+			[false, true],
+		);
+		assert.deepEqual(
+			policy.models.map((m) => [m.tier, m.rpm]),
+			[
+				[1, 20],
+				[2, 15],
+			],
+		);
+		assert.equal(maxTier(policy), 2);
+		assert.deepEqual(policy.floors.map((f) => f.min_tier), [2, 2]);
 	});
 
 	test("the test fixture, deep-frozen", () => {
@@ -155,13 +174,20 @@ describe("policy loader refuses", () => {
 		);
 	});
 
-	test("an unsupported version", () => {
+	test("a version below 1 or not an integer", () => {
 		expectRefusal(
 			mutate((d) => {
-				d.version = 2;
+				d.version = 0;
 			}),
 			"version",
-			'"version" must be 1',
+			'"version" must be an integer >= 1',
+		);
+		expectRefusal(
+			mutate((d) => {
+				d.version = 1.5;
+			}),
+			"version",
+			'"version" must be an integer >= 1',
 		);
 	});
 
@@ -182,6 +208,33 @@ describe("policy loader refuses", () => {
 			}),
 			"models[3].id",
 			'repeats model "test/small"',
+		);
+	});
+
+	test("a model without an rpm limit", () => {
+		expectRefusal(
+			mutate((d) => {
+				delete d.models[0].rpm;
+			}),
+			"models[0].rpm",
+			"rpm",
+		);
+	});
+
+	test("a model without requires_thought_signatures, or with a non-boolean value", () => {
+		expectRefusal(
+			mutate((d) => {
+				delete d.models[0].requires_thought_signatures;
+			}),
+			"models[0].requires_thought_signatures",
+			"requires_thought_signatures",
+		);
+		expectRefusal(
+			mutate((d) => {
+				d.models[1].requires_thought_signatures = "yes";
+			}),
+			"models[1].requires_thought_signatures",
+			"requires_thought_signatures",
 		);
 	});
 
