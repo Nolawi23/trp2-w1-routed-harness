@@ -54,7 +54,7 @@ The router is a Pi 1.8.0 extension (`pi -e plugin/src/index.ts`, `plugin/src/ind
   4. cost ceiling (`:209-239`)
   5. no-switch vetoes (`:256-285`)
 
-  Floors are absolute; the ceiling overrides everything but floors.
+  Floors are absolute; the ceiling overrides everything but floors. When `gemini_signature_lock` forbids a floor's tier, the router ends the session before the call (`floor_unmet_abort`, `plugin/src/router.ts:301-319`; policy version 4).
 - **The policy loader refuses to start rather than guess.** It rejects:
   - a missing, misspelled or unknown key
   - a model with no tier (there is no default tier)
@@ -98,7 +98,7 @@ The router is a Pi 1.8.0 extension (`pi -e plugin/src/index.ts`, `plugin/src/ind
   - Neither veto applies to a switch the floor or the ceiling forces.
 - **Prices used.** Flash-Lite's paid list prices are $0.30 input, $0.03 cached input and $2.50 output per 1M (Google, read 9 and 11 Dec).
   - Google publishes no cache-write premium, so written tokens are priced at input (ASSUMED).
-  - Lightning `:free` is priced at the paid id's published $0.025 input, $0.005 cached input and $0.10 output; its cache-write price is set to input (ASSUMED). Policy version 3, frozen for the held-out runs (POLICY.md; `evidence/sources/openrouter-models-lightning.md`).
+  - Lightning `:free` is priced at the paid id's published $0.025 input, $0.005 cached input and $0.10 output; its cache-write price is set to input (ASSUMED). Policy version 4 (same values as 3), frozen for the held-out runs (POLICY.md; `evidence/sources/openrouter-models-lightning.md`).
 - **Checked against the brief's example.** For a warm 60K prefix (read 0.05×, write 1.25×, target at 1/5 the price), staying costs 3,000 and switching 15,000 input-token equivalents (`plugin/test/estimator.test.ts:136-139`).
 - **Logging.** Every decision logs the stay estimate and, for a proposed switch, both sides (`decide.ts:241-254`, `:299`). The provider's reported usage is logged on the same line after the call (`plugin/src/trace.ts`, `reported_usage`).
   - Pi's usage per call holds `input`, `output`, `cacheRead`, `cacheWrite`, `totalTokens` and an optional `reasoning`, plus a `cost` object {`input`, `output`, `cacheRead`, `cacheWrite`, `total`, optional boolean `totalFromProvider`} (`pi-ai/dist/types.d.ts:303-337`).
@@ -139,6 +139,9 @@ The router is a Pi 1.8.0 extension (`pi -e plugin/src/index.ts`, `plugin/src/ind
     - The switch came one call early: the rules engine's own no-progress threshold (3 turns, `plugin/engines.config.yaml:13`) fired before the schedule.
     - Cause: Gemini 3+ requires thought signatures on the function calls of the current turn, and Pi 1.8.0 sends Lightning's without one (KNOWN_GAPS.md #27).
 - **Since policy version 3 (plugin 0.3.0):**
-  - `gemini_signature_lock` (`plugin/src/decide.ts:250-269`) refuses every step up to a model with `requires_thought_signatures: true` once the session holds another model's tool calls. The router records which models made tool calls (`plugin/src/router.ts:345-348`). In this pool that is Lightning to Flash-Lite, so in Best routing only steps down. A step up across providers needs a fresh-context sub-task.
-  - The switch test now goes the allowed way: it starts on Flash-Lite, and the engine advises "down" at every decision (`plugin/engines.switchtest.yaml`). The policy's `step_down` rule allows the step down after 3 progress turns in a row with no failures. After the switch the engine advises "up", which the lock refuses. The plugin then ends the session after 2 calls on Lightning (`switch_test_end` line; `plugin/src/router.ts:436-444`).
+  - `gemini_signature_lock` (`plugin/src/decide.ts:250-270`) refuses every step up to a model with `requires_thought_signatures: true` once the session holds another model's tool calls. The router records which models made tool calls (`plugin/src/router.ts:372-375`). In this pool that is Lightning to Flash-Lite, so in Best routing only steps down. A step up across providers needs a fresh-context sub-task.
+  - The switch test now goes the allowed way: it starts on Flash-Lite, and the engine advises "down" at every decision (`plugin/engines.switchtest.yaml`). The policy's `step_down` rule allows the step down after 3 progress turns in a row with no failures. After the switch the engine advises "up", which the lock refuses. The plugin then ends the session after 2 calls on Lightning (`switch_test_end` line; `plugin/src/router.ts:465-470`).
   - Fake Pi: `plugin/test/switchtest.test.ts`. TO VERIFY IN A REAL RUN.
+- **Since policy version 4 (plugin 0.4.0, `dcd61b1`):**
+  - A floor the lock forbids ends the session (KNOWN_GAPS.md #29).
+  - Pi starts in `/testbed` in every config (KNOWN_GAPS.md #28).

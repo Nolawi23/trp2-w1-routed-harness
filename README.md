@@ -13,6 +13,8 @@
 
 **Pool:** Gemini 3.5 Flash-Lite (Google) and Nemotron 3.5 Lightning `:free` via OpenRouter (NVIDIA), both on free tiers. Configs: **A** = Flash-Lite pinned, **B** = Lightning pinned, **Best** = routing between them. Prices and limits are in notes/model-facts.md.
 
+**Working directory:** Pi starts in the task's repository, `/testbed`, in all three configs (A, B, Best). The agent class sets this, and it was applied before any held-out run (`harbor_agents/routed_pi.py:166-194`, commit `dcd61b1`; KNOWN_GAPS.md #28).
+
 ## Install
 
 TODO: written once the Harbor agent class (`harbor_agents/`) and the run script exist and are tested.
@@ -21,7 +23,7 @@ How the plugin gets into Pi: Harbor's `--ak` can't add Pi's `-e` flag. A custom 
 
 **Plugin status:**
 - Core committed in `d215e3d` (105 tests) and Pi wiring in `0cf289f` (134 tests). Both counts are from the commit messages.
-- Pacing and the agent class are uncommitted.
+- Pacing, the agent class and the run scripts are in `d9eb2ed`. Policy version 4, failing closed below a floor, and `/testbed` are in `dcd61b1` (161 tests).
 
 ## Run
 
@@ -48,7 +50,7 @@ Run logs under runs/ and evidence/ contain Pi's built-in system prompt as Pi pri
 | [DESIGN.md](DESIGN.md) | DRAFT: how the plugin loads, pool, engines, routing levels, switch-cost model, compaction, model-change timing |
 | [FAILURES.md](FAILURES.md) | DRAFT: every failure seen, matched to PREDICTIONS.md |
 | [KNOWN_GAPS.md](KNOWN_GAPS.md) | DRAFT: what is missing, assumed or unproven |
-| [POLICY.md](POLICY.md) | DRAFT: the routing policy (version 3, frozen) in plain words, each rule with its code |
+| [POLICY.md](POLICY.md) | DRAFT: the routing policy (version 4, frozen) in plain words, each rule with its code |
 | [CLAIMS.md](CLAIMS.md) | DRAFT: every claim with its evidence and confidence, plus findings nobody asked about |
 | [MEMO.md](MEMO.md) | DRAFT skeleton: the recommendation, after the results |
 | [notes/LOG.md](notes/LOG.md) | Dated event log with evidence paths |

@@ -375,3 +375,23 @@ Run folders under `runs/` are gitignored. The Daytona smoke runs that count as e
   - New gap for policy version 4 (coming from the other session): after another model's tool call, no step back up to Flash-Lite. A payments/auth floor touched after that ends the session with `floor_unmet_abort` (fail closed). Version 4 also starts Pi in `/testbed` for all configs.
 - **Kind:** observed (trace); documented (Pi source, Google page); decision (author).
 - **Evidence:** `evidence/smoke/20261211T185149Z__Best-switchtest-lightning__macbre__sql-metadata-553/macbre__sql-metadata-553__KqNeYuw/agent/router/trace.jsonl` line 7; `…/agent/pi.txt` lines 32-35; https://aistudio.google.com/docs/thought-signatures.md?generate-content=true; FAILURES.md "Plugin runs"; KNOWN_GAPS.md #26, #29.
+
+### 2026-12-11 22:35: Policy version 4 committed and frozen; failing closed below a floor; Pi starts in /testbed; one command for tonight
+- **What:**
+  - Commit `dcd61b1` (pushed), plugin 0.4.0, 161 tests, tsc clean. `policy/policy.yaml` is now **version 4**: the same values as 3, frozen for every held-out run of A, B and Best.
+  - Failing closed: if `gemini_signature_lock` leaves a decision below its floor, the router writes the decision and a `floor_unmet_abort` line, then ends the session before the call. The line names the floor tier, globs, matching paths and the lock. The session ends with `ctx.abort()`, the same way the switch test ends (KNOWN_GAPS.md #29).
+  - Working directory (decision: author): the agent class starts Pi in `/testbed` when it exists, for all three configs; `plugin_loaded` records the cwd (KNOWN_GAPS.md #28). Harbor check: the Pi adapter passes no cwd. Daytona uses the task's `workdir`, else the sandbox default, and doesn't read the image's `WORKDIR`. `macbre__sql-metadata-553` sets no `workdir`, so the adapter ignores none.
+  - Found while making the change: with Pi in `/root`, the payments/auth floors could never match, because the task's paths stayed absolute (KNOWN_GAPS.md #28).
+  - `scripts/run-night.sh`: the switch test, then `run-all.sh B`, then `run-all.sh A` on the five held-out tasks (HELDOUT.md order), unattended, under `caffeinate -i`. It writes one log per stage to `runs/night__<stamp>/`. It was tested offline with a stub `run-config.sh`: order, B stopping on exit 75 then A starting, a failed A task not stopping the loop, and no key value in any log.
+- **Kind:** decision (author); documented (Harbor and Pi source); observed (tests, offline script test).
+- **Evidence:** `git show dcd61b1`; `plugin/src/router.ts:301-319`; `harbor_agents/routed_pi.py:166-194`; `plugin/src/glob.ts:53-64`; `harbor/agents/installed/pi.py:557-583`; `harbor/environments/daytona/environment.py:2337`; `harbor/models/task/config.py:479-483`; `plugin/test/switchtest.test.ts:219`, `:247`.
+
+### 2026-12-11 22:34: Policy version 4 committed and frozen; POLICY.md moved to version 4
+- **What:**
+  - The other session committed `dcd61b1` (22:32 EAT, "Policy v4 (frozen): fail closed below a floor, Pi starts in /testbed, run-night (161 tests)"). Plugin 0.4.0.
+  - `policy/policy.yaml` version 4 has the same values as version 3. The number was raised because the plugin now fails closed: when `gemini_signature_lock` leaves a decision below a floor, it writes `floor_unmet_abort` and ends the session before the call. Version 4 is frozen for every held-out run of A, B and Best.
+  - `harbor_agents/routed_pi.py` now starts Pi in `/testbed` for all three configs.
+  - POLICY.md now describes version 4. Every file:line was rechecked at `dcd61b1`. `policy.yaml` lines after 19 moved by 2, and the `router.ts` and `switchtest.test.ts` lines moved too. Rule 3 and rule 6 now say a task ends instead of running below a floor. The `/testbed` start and the version 4 history entry were added. The README row now says version 4.
+  - KNOWN_GAPS #28 and #29 had already been updated by the other session for `dcd61b1`.
+- **Kind:** observed (git); documented (policy file, source).
+- **Evidence:** `git show dcd61b1`; `policy/policy.yaml:15-21`, `:26`; `plugin/src/router.ts:301-318`; `harbor_agents/routed_pi.py:76-78`, `:178-190`; POLICY.md.
