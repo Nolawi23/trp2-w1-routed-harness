@@ -284,11 +284,15 @@ describe("router: off switch", () => {
 		await call(h, { usage: usageOf(500, 50, 1_500) });
 		await h.pi.emit("session_shutdown", { reason: "quit" });
 		const lines = h.lines();
-		assert.deepEqual(types(lines), ["plugin_loaded", "routing_off", "usage", "pace", "usage", "task_end"], "pacing still applies");
+		assert.deepEqual(
+			types(lines),
+			["plugin_loaded", "routing_off", "quota", "usage", "pace", "usage", "quota", "task_end"],
+			"pacing still applies",
+		);
 		assert.equal(lines[0].routing, "off");
 		assert.deepEqual(h.pi.setModelCalls, []);
-		assert.equal(lines[4].reported_usage.prompt_tokens, 2_000);
-		assert.equal(lines[5].outcome.calls, 2);
+		assert.equal(lines[5].reported_usage.prompt_tokens, 2_000);
+		assert.equal(lines[7].outcome.calls, 2);
 		assert.match(readFileSync(join(h.dir, ROUTE_TXT), "utf8"), /routing is off/);
 		assert.equal(JSON.parse(readFileSync(join(h.dir, RECEIPT_JSON), "utf8")).routing, "off");
 	});

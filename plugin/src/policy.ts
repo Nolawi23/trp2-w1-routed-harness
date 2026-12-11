@@ -10,7 +10,7 @@
  */
 import { readFileSync } from "node:fs";
 import { globProblem } from "./glob.ts";
-import { bool, checkSpec, deepFreeze, int, list, num, obj, parseYamlText, type Problem, type Spec, str } from "./schema.ts";
+import { bool, checkSpec, deepFreeze, int, list, nullable, num, obj, parseYamlText, type Problem, type Spec, str } from "./schema.ts";
 
 /** The lowest policy version; a policy file raises its version whenever one of its values changes. */
 export const POLICY_VERSION = 1;
@@ -41,6 +41,16 @@ export interface PolicyModel {
 	 * to such a model is refused once the session holds another model's tool calls (decide.ts,
 	 * gemini_signature_lock). */
 	requires_thought_signatures: boolean;
+	/** The provider's per-day request cap that this model counts toward, or null when the plugin does not
+	 * guard one. Models in one group share the cap (decide.ts, quota_guard; quota.ts counts requests). */
+	daily_quota: DailyQuota | null;
+}
+
+export interface DailyQuota {
+	/** Name of the shared cap, the key in ROUTER_QUOTA_REMAINING. */
+	group: string;
+	/** Requests per day the provider allows for the group. */
+	limit: number;
 }
 
 export interface Floor {
@@ -84,6 +94,9 @@ export interface Policy {
 	step_up: StepUpRule;
 	step_down: StepDownRule;
 	no_switch: NoSwitchRule;
+	/** quota_guard (decide.ts): refuse a step down into a model whose daily_quota group has fewer requests
+	 * than this left today. */
+	quota_guard_min_remaining: number;
 }
 
 export type PolicyProblem = Problem;
@@ -116,6 +129,7 @@ const SCHEMA: Spec = obj({
 			assumed_cache_lifetime_s: int(0),
 			rpm: int(1),
 			requires_thought_signatures: bool,
+			daily_quota: nullable(obj({ group: str, limit: int(1) })),
 		}),
 		1,
 	),
@@ -139,6 +153,7 @@ const SCHEMA: Spec = obj({
 		max_step_up_premium_usd: num({ min: 0 }),
 		max_step_down_payback_calls: num({ min: 0 }),
 	}),
+	quota_guard_min_remaining: int(0),
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -184,6 +199,29 @@ function crossCheck(policy: Policy, out: PolicyProblem[]): void {
 				}
 			}
 		});
+	});
+
+	// Models in one daily_quota group share one cap, so they must agree on its size; and a guard minimum
+	// above a group's whole cap would refuse every step down into it.
+	const groups = new Map<string, { limit: number; index: number }>();
+	policy.models.forEach((model, index) => {
+		const quota = model.daily_quota;
+		if (!quota) return;
+		const first = groups.get(quota.group);
+		if (!first) {
+			groups.set(quota.group, { limit: quota.limit, index });
+			if (policy.quota_guard_min_remaining > quota.limit) {
+				out.push({
+					key: "quota_guard_min_remaining",
+					message: `"quota_guard_min_remaining" is ${policy.quota_guard_min_remaining}, above the daily limit ${quota.limit} of group "${quota.group}" (models[${index}]): every step down into it would be refused`,
+				});
+			}
+		} else if (first.limit !== quota.limit) {
+			out.push({
+				key: `models[${index}].daily_quota.limit`,
+				message: `"models[${index}].daily_quota.limit" is ${quota.limit}, but models[${first.index}] gives group "${quota.group}" limit ${first.limit}; one group has one limit`,
+			});
+		}
 	});
 
 	const globs = new Map<string, number>();
@@ -253,6 +291,15 @@ export const maxTier = (policy: Policy): number => Math.max(...policy.models.map
 
 export const modelsInTier = (policy: Policy, tier: number): readonly PolicyModel[] =>
 	policy.models.filter((m) => m.tier === tier);
+
+/** Every daily_quota group in the policy and its limit, in first-listed order. */
+export function quotaGroups(policy: Policy): Map<string, number> {
+	const groups = new Map<string, number>();
+	for (const model of policy.models) {
+		if (model.daily_quota && !groups.has(model.daily_quota.group)) groups.set(model.daily_quota.group, model.daily_quota.limit);
+	}
+	return groups;
+}
 
 export const findModel = (policy: Policy, ref: ModelRef): PolicyModel | undefined =>
 	policy.models.find((m) => m.provider === ref.provider && m.id === ref.id);

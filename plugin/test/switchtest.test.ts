@@ -21,6 +21,8 @@ const FLASH_LITE = { provider: "google", id: "gemini-3.5-flash-lite" };
 const LIGHTNING_KEY = "openrouter/nvidia/nemotron-3.5-lightning:free";
 const FLASH_LITE_KEY = "google/gemini-3.5-flash-lite";
 const runPolicy = loadPolicyFile(POLICY, parseYaml);
+/** What scripts/run-config.sh passes when OpenRouter reports 40 free requests left today. */
+const QUOTA_40 = { ROUTER_QUOTA_REMAINING: '{"openrouter_free":40}' };
 
 describe("switch-test engine config", () => {
 	test("engines.switchtest.yaml = engines.config.yaml plus switch_test; the real config has none", () => {
@@ -91,6 +93,7 @@ describe("gemini_signature_lock (decide, policy/policy.yaml)", () => {
 		scope: "s",
 		now_ms: 1_000_000,
 		tool_call_models: [LIGHTNING_KEY],
+		quota_remaining: { openrouter_free: 50 },
 		...overrides,
 	});
 
@@ -164,7 +167,7 @@ describe("gemini_signature_lock (decide, policy/policy.yaml)", () => {
 
 describe("switch test through the router with policy/policy.yaml (what the smoke run should show)", () => {
 	const run = async (tools: (i: number) => CallSpec["tools"], calls = 8) => {
-		const h = harness({ ROUTER_POLICY: POLICY, ROUTER_ENGINE_CONFIG: SWITCHTEST }, {}, FLASH_LITE);
+		const h = harness({ ROUTER_POLICY: POLICY, ROUTER_ENGINE_CONFIG: SWITCHTEST, ...QUOTA_40 }, {}, FLASH_LITE);
 		h.pi.ctx.modelRegistry = { find: (provider, id) => [LIGHTNING, FLASH_LITE].find((m) => m.provider === provider && m.id === id) };
 		for (let i = 0; i < calls && h.pi.aborts === 0; i++) await call(h, { tools: tools(i) });
 		await h.pi.emit("session_shutdown", { reason: "quit" });
@@ -174,7 +177,7 @@ describe("switch test through the router with policy/policy.yaml (what the smoke
 	test("start on Flash-Lite: blocked until 3 progress turns, then down to Lightning; the way back is locked; ends after 2 calls", async () => {
 		const { h, lines, d } = await run((i) => [edit(`/work/f${i}.py`)]);
 		assert.equal(lines[0].switch_test, true);
-		assert.equal(lines[0].policy_version, 4);
+		assert.equal(lines[0].policy_version, 5);
 		// calls 0-2: the engine advises down; the policy's step_down rule needs 3 progress turns in a row
 		for (const i of [0, 1, 2]) {
 			assert.equal(d[i].rule, "step_down_blocked", `call ${i}`);
@@ -211,7 +214,7 @@ describe("switch test through the router with policy/policy.yaml (what the smoke
 
 describe("floor vs gemini_signature_lock through the router: fail closed (policy/policy.yaml)", () => {
 	const start = (model: typeof FLASH_LITE) => {
-		const h = harness({ ROUTER_POLICY: POLICY }, {}, model);
+		const h = harness({ ROUTER_POLICY: POLICY, ...QUOTA_40 }, {}, model);
 		h.pi.ctx.modelRegistry = { find: (provider, id) => [LIGHTNING, FLASH_LITE].find((m) => m.provider === provider && m.id === id) };
 		return h;
 	};

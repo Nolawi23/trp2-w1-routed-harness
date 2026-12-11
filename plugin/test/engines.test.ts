@@ -139,6 +139,7 @@ describe("swapping engines changes nothing in the policy code", () => {
 				scope: "s",
 				now_ms: 0,
 				tool_call_models: [],
+				quota_remaining: {},
 			});
 			assert.equal(decision.engine.name, name);
 			assert.ok(decision.to.tier >= 2, `${name}: below the auth floor`);

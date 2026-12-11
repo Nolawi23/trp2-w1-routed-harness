@@ -39,6 +39,7 @@ function makeTrial(reward: string | null): string {
 			scope: "s",
 			now_ms: T0,
 			tool_call_models: [],
+			quota_remaining: {},
 		}),
 		EXTRAS,
 	);

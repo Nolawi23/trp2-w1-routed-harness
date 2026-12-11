@@ -47,7 +47,7 @@ describe("policy loader accepts", () => {
 
 	test("the run policy in policy/policy.yaml: two tiers, price-ordered, with rpm limits", () => {
 		const policy = loadPolicyFile(POLICY, parseYaml);
-		assert.equal(policy.version, 4, "version 4: frozen for the held-out runs");
+		assert.equal(policy.version, 5, "version 5: frozen for the held-out runs");
 		assert.deepEqual(policy.models[0].price_per_mtok_usd, { input: 0.025, cached_input: 0.005, cache_write: 0.025, output: 0.1 });
 		assert.deepEqual(
 			policy.models.map((m) => m.requires_thought_signatures),
@@ -62,6 +62,12 @@ describe("policy loader accepts", () => {
 		);
 		assert.equal(maxTier(policy), 2);
 		assert.deepEqual(policy.floors.map((f) => f.min_tier), [2, 2]);
+		assert.deepEqual(
+			policy.models.map((m) => m.daily_quota),
+			[{ group: "openrouter_free", limit: 50 }, null],
+			"only Lightning (tier 1) has a guarded daily cap",
+		);
+		assert.equal(policy.quota_guard_min_remaining, 25);
 	});
 
 	test("the test fixture, deep-frozen", () => {

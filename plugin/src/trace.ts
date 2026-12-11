@@ -15,8 +15,9 @@
  *
  * Besides decisions and task_end, the plugin appends one-off lines: plugin_loaded, load_error, routing_off,
  * usage (a call's usage when routing is off), provider_error (a failed attempt), pace (a wait before a
- * request, to stay under the model's rpm limit), compaction, handler_error, and the two lines written
- * when the plugin ends the session itself: switch_test_end (smoke runs) and floor_unmet_abort.
+ * request, to stay under the model's rpm limit), compaction, handler_error, quota (daily request counts
+ * per policy group, once at load and once at the end), and the two lines written when the plugin ends
+ * the session itself: switch_test_end (smoke runs) and floor_unmet_abort.
  *
  * Every line is validated against the schema before it is written; an invalid line is refused.
  */
@@ -220,6 +221,28 @@ export interface CompactionRecord extends Header<"compaction"> {
 	scope: string;
 }
 
+/** Daily request counts per policy daily_quota group (quota.ts): at load (requests 0) and at session end. */
+export interface QuotaRecord extends Header<"quota"> {
+	phase: "start" | "end";
+	/** How ROUTER_QUOTA_REMAINING was read: env (a JSON object), missing, or unreadable. */
+	source: "env" | "missing" | "unreadable";
+	/** The policy's quota_guard_min_remaining. */
+	min_remaining: number;
+	groups: {
+		group: string;
+		limit: number;
+		/** The count ROUTER_QUOTA_REMAINING gave, null if none could be read. */
+		reported: number | null;
+		/** The count the guard started from: reported, cut to the limit; 0 if none (fail closed). */
+		start: number;
+		/** Requests counted in this session so far. */
+		requests: number;
+		remaining: number;
+	}[];
+	/** Why a count is 0 or was cut; empty when the variable was read cleanly. */
+	problems: string[];
+}
+
 /** A plugin handler failed. Pi logs the error and carries on (runner.js emitError; print-mode.js:98-100). */
 export interface HandlerErrorRecord extends Header<"handler_error"> {
 	event: string;
@@ -238,6 +261,7 @@ export type TraceRecord =
 	| CompactionRecord
 	| SwitchTestEndRecord
 	| FloorUnmetAbortRecord
+	| QuotaRecord
 	| HandlerErrorRecord;
 
 /** A line of the filled copy: the raw line plus what is only known after the trial. */
@@ -425,6 +449,14 @@ const RAW_SCHEMAS: Readonly<Record<TraceRecord["type"], Spec>> = {
 		scope: str,
 	}),
 	handler_error: obj({ ...header("handler_error"), event: str, message: str }),
+	quota: obj({
+		...header("quota"),
+		phase: oneOf(["start", "end"]),
+		source: oneOf(["env", "missing", "unreadable"]),
+		min_remaining: count,
+		groups: list(obj({ group: str, limit: int(1), reported: nullable(count), start: count, requests: count, remaining: count })),
+		problems: list(str),
+	}),
 	switch_test_end: obj({ ...header("switch_test_end"), call_index: count, model: str, calls_on_model: int(1) }),
 	floor_unmet_abort: obj({
 		...header("floor_unmet_abort"),
@@ -583,6 +615,9 @@ export class TraceWriter {
 	}
 	floorUnmetAbort(fields: Fields<FloorUnmetAbortRecord>): FloorUnmetAbortRecord {
 		return this.#line<FloorUnmetAbortRecord>("floor_unmet_abort", fields);
+	}
+	quota(fields: Fields<QuotaRecord>): QuotaRecord {
+		return this.#line<QuotaRecord>("quota", fields);
 	}
 	handlerError(fields: Fields<HandlerErrorRecord>): HandlerErrorRecord {
 		return this.#line<HandlerErrorRecord>("handler_error", fields);

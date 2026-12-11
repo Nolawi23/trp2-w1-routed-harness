@@ -21,6 +21,7 @@ const input = (overrides: Partial<DecideInput> = {}): DecideInput => ({
 	scope: "s",
 	now_ms: 1_000_000,
 	tool_call_models: [],
+	quota_remaining: {},
 	...overrides,
 });
 

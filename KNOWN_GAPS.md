@@ -47,7 +47,7 @@ Each gap names its evidence. Line numbers refer to the working tree on 11 Dec 20
 7. **B is capped at 50 requests a day.** OpenRouter `:free` models allow 20 requests/minute and 50/day with fewer than 10 credits bought, and "Failed attempts count toward that daily cap".
    - Whether the cap is per account or per model is not stated.
    - The smoke run sent 17 requests to Google for one task that never got past reading files, so five held-out tasks on B may not fit in one day.
-   - The plugin doesn't enforce daily caps (`policy/policy.yaml` header comment).
+   - The plugin doesn't stop a run at the cap. From policy version 5, `quota_guard` refuses Best's step down to Lightning when fewer than 25 of these requests are left (#30).
    - Evidence: `evidence/sources/openrouter-limits.md`, `evidence/sources/openrouter-pricing-faq.md` (read 11 Dec 2026).
 8. **Flash-Lite's free tier is fragile.**
    - 503 "high demand" errors are retried at most 3 times, with 2, 4 and 8 s delays. A longer spike ends the run.
@@ -220,4 +220,20 @@ Each gap names its evidence. Line numbers refer to the working tree on 11 Dec 20
     - The only way to step up across providers is a sub-task with a fresh context, and the plugin doesn't have one.
     - Code, commit `dcd61b1`: the check and the trace line are in `plugin/src/router.ts:301-319`, the lock in `plugin/src/decide.ts:250-270`, and the line's schema in `plugin/src/trace.ts:177`, `:429`.
     - Tests: `plugin/test/switchtest.test.ts:219` covers a floor touched after the step down (`floor_unmet_abort`, session ended, call not sent). `:247` covers a floor touched on Flash-Lite (the floor holds, nothing ends).
+    - Not yet seen in a real run.
+30. **Best won't step down to Lightning when fewer than 25 of OpenRouter's free requests are left today (policy version 5, rule `quota_guard`).**
+    - Why: after the step down, Best can't come back up (#27, #29), so the rest of the task runs on Lightning's 50-a-day cap (#7). Running out mid-task would leave only failing calls.
+    - Policy: `daily_quota: {group: openrouter_free, limit: 50}` on Lightning, `null` on Flash-Lite (the top tier, never a step-down target), and `quota_guard_min_remaining: 25` (`policy/policy.yaml:60-62`, `:90`, `:135`). Reason for 25, inference from source: one call can spend 18 requests when every try fails. That is 6 session attempts (`retry.maxRetries` 5, `harbor_agents/routed_pi.py:85`; Pi `dist/core/agent-session.js:3233-3242`) x 3 HTTP requests (`retry.provider.maxRetries` 2; pi-ai `dist/utils/provider-retry.js:77-99`). 25 covers one such call plus 7 more.
+    - Where the count comes from: `scripts/run-config.sh` reads `data.free_model_daily_requests.remaining` just before Harbor starts. It passes the number as `ROUTER_QUOTA_REMAINING={"openrouter_free":<n>}` (`scripts/run-config.sh:158`, `:197-201`), and the plugin counts down from it (`plugin/src/quota.ts`).
+    - Counting (documented, Pi 1.8.0): one request per attempt at `before_provider_request`, which fires once per attempt (pi-ai `dist/api/openai-completions.js:127`), plus one per further HTTP response in the same attempt. Pi's provider-level retries fire `after_provider_response` for each error (`dist/utils/provider-retry.js:88-91`) but not `before_provider_request` again (`plugin/src/router.ts:480-491`). Failed attempts count, as OpenRouter counts them.
+    - The rule: `plugin/src/decide.ts:281-306` (step 5c, after the signature lock). It also refuses forced step downs (`latency_over_target`, `cost_ceiling`). In that case the ceiling is recorded as exceeded, so the guard overrides the cost ceiling. It never blocks a step up.
+    - Fails closed: with routing on, a missing or unreadable value counts as 0 left, so there is no step down. The `quota` trace line records it (`source`, `problems`) and stderr says so (`plugin/src/router.ts:249-270`). A `quota` line is written at load and at session end, with the start count, the requests counted and what is left (`plugin/src/trace.ts:225`, `:452`).
+    - Limits:
+      - The count is a snapshot. Other use of the same key during the run isn't seen (none planned; one task at a time).
+      - A provider-level retry after an error with no HTTP status isn't counted (`provider-retry.js:88` reports only errors that carry a status). In the other direction, an attempt that never reaches OpenRouter still counts as 1.
+      - OpenRouter doesn't say whether a request rejected with 429 counts. The plugin counts it.
+      - The daily reset at 00:00 UTC (03:00 EAT) isn't seen during a run, so the guard can only be too strict then.
+      - 25 left doesn't mean the task finishes on Lightning: a long task can need more.
+      - Flash-Lite's own daily cap (500, AI Studio, not in the repo) isn't guarded.
+    - Tests: `plugin/test/quota.test.ts` (22 tests: policy keys, parsing, counting, the rule, and the router run, including the guard seeing the session's own requests).
     - Not yet seen in a real run.

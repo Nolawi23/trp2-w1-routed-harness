@@ -15,12 +15,18 @@
  *      the provider and model that made it and adds none for the others (pi-ai dist/api/google-shared.js:
  *      159-162, 231-233, 271-281), and Gemini 3+ answers such a request with HTTP 400 ("Function call is
  *      missing a thought_signature"). A step up across providers needs a fresh-context sub-task instead.
+ *   5c. quota_guard: no step down into a model whose daily_quota group has fewer than the policy's
+ *      quota_guard_min_remaining requests left today (input.quota_remaining; a group with no count there
+ *      counts as 0, so the guard fails closed). With 5b, a step down from a model that requires thought
+ *      signatures cannot be undone in the same session, so the task must be able to finish on the cheaper
+ *      model's remaining daily requests.
  *   6. no_switch rules: cooldown, low engine confidence
  *   7. switch-cost check: stay vs switch for the next call
  *
  * Floors are absolute: a run below its floor must switch up. Only step 5b can leave a decision below it (the
  * call could only fail); the router then ends the session before the call (floor_unmet_abort, router.ts). The
- * cost ceiling overrides everything but floors. Steps 6 and 7 can only veto a switch that neither the
+ * cost ceiling overrides everything but floors and quota_guard (a step down the guard refuses stays refused,
+ * even when the ceiling asked for it: the ceiling is then recorded as exceeded). Steps 6 and 7 can only veto a switch that neither the
  * floor nor the ceiling requires.
  *
  * The result names the rule that settled the outcome and every rule that fired, so one JSON line per
@@ -51,6 +57,7 @@ export const RULE_IDS = [
 	"latency_over_target",
 	"cost_ceiling",
 	"gemini_signature_lock",
+	"quota_guard",
 	"no_switch_cooldown",
 	"no_switch_low_confidence",
 	"switch_cost_step_up_premium",
@@ -86,6 +93,8 @@ export interface DecideInput {
 	now_ms: number;
 	/** Every model ("provider/id") that has made a tool call in this session, in first-call order. */
 	tool_call_models: readonly string[];
+	/** Requests left today per daily_quota group (quota.ts). A group missing here counts as 0. */
+	quota_remaining: Readonly<Record<string, number>>;
 }
 
 export interface Decision {
@@ -265,6 +274,33 @@ export function decide(input: DecideInput): Decision {
 				"gemini_signature_lock",
 				allowed,
 				`${modelKey(target)} requires thought signatures and the session holds tool calls from ${others.join(", ")}, which Pi sends without one (HTTP 400); a step up across providers needs a fresh-context sub-task`,
+			);
+		}
+	}
+
+	// 5c. A step down must not strand the task on a model whose daily quota is nearly spent.
+	if (tier < currentTier) {
+		const min = policy.quota_guard_min_remaining;
+		const short = (model: PolicyModel): { group: string; left: number } | null => {
+			const quota = model.daily_quota;
+			if (!quota) return null;
+			const left = Object.hasOwn(input.quota_remaining, quota.group) ? input.quota_remaining[quota.group] : 0;
+			return left < min ? { group: quota.group, left } : null;
+		};
+		const target = modelFor(tier);
+		const blocked = short(target);
+		if (blocked) {
+			let allowed = currentTier;
+			for (let t = tier + 1; t < currentTier; t++) {
+				if (!short(modelFor(t))) {
+					allowed = t;
+					break;
+				}
+			}
+			settle(
+				"quota_guard",
+				allowed,
+				`${modelKey(target)} counts toward daily quota group ${blocked.group}, which has ${blocked.left} request(s) left today < quota_guard_min_remaining ${min}; step down refused`,
 			);
 		}
 	}

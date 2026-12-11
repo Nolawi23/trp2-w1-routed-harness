@@ -7,8 +7,9 @@
 # - Sources ~/.config/trp2/keys.env itself, exporting what it sets. The file is only sourced: never
 #   printed, read or copied by this script. Missing keys are reported by name only.
 # - Never asks. For B and Best, run-config.sh reads OpenRouter's free-model count before each task; with
-#   fewer than 30 left, or when it can't read the count, it starts nothing and exits 75. The loop then
-#   stops and logs why. Any other failure is logged, and the loop goes on to the next task.
+#   fewer than RUN_MIN_FREE_REQUESTS left (default 30; scripts/run-night.sh sets it for B), or when it
+#   can't read the count, it starts nothing and exits 75. The loop then stops and logs why. Any other
+#   failure is logged, and the loop goes on to the next task.
 # - One log per invocation: runs/<config>/run-all__<UTC stamp>.log (this script's and run-config.sh's output).
 # - Ends with a summary: task, run-config exit code, reward, provider errors, plugin_loaded (with Pi's
 #   cwd), job folder.
@@ -29,6 +30,7 @@ if [ -z "${RUN_ALL_AWAKE:-}" ]; then
 fi
 
 EXIT_NOT_STARTED=75   # scripts/run-config.sh: OpenRouter quota too low or unreadable, nothing started
+MIN_FREE="${RUN_MIN_FREE_REQUESTS:-30}"   # read by scripts/run-config.sh (inherited); here only for messages
 KEYS_FILE="$HOME/.config/trp2/keys.env"
 if [ ! -f "$KEYS_FILE" ] || [ ! -r "$KEYS_FILE" ]; then
   echo "error: $KEYS_FILE not found or not readable" >&2
@@ -65,6 +67,7 @@ trap 'rm -f "$JOB_FILE"' EXIT
 
 echo "run-all $CONFIG: $# task(s), started $(date -u +%Y-%m-%dT%H:%M:%SZ), log $LOG"
 echo "tasks: $*"
+case "$CONFIG" in B|Best) echo "stop when OpenRouter has fewer than $MIN_FREE free-model requests left (RUN_MIN_FREE_REQUESTS)" ;; esac
 echo
 
 # Rows: task, exit, reward, provider errors, plugin_loaded, job folder ("|" separated).
@@ -104,7 +107,7 @@ for task in "$@"; do
   RUN_CONFIG_JOB_FILE="$JOB_FILE" "$REPO_ROOT/scripts/run-config.sh" "$CONFIG" "$task" < /dev/null || rc=$?
   job="$(head -n 1 "$JOB_FILE" 2>/dev/null || true)"
   if [ "$rc" = "$EXIT_NOT_STARTED" ]; then
-    stop_reason="$task not started: OpenRouter free-model requests below 30, or the count could not be read (run-config.sh exit $rc; reason above). Tasks after it were not run."
+    stop_reason="$task not started: OpenRouter free-model requests below $MIN_FREE, or the count could not be read (run-config.sh exit $rc; reason above). Tasks after it were not run."
     echo "STOP: $stop_reason"
     ROWS+=("$task|$rc|not started|-|-|quota")
     continue

@@ -26,6 +26,7 @@ const makeDecision = (tier: number, paths: string[] = []): Decision =>
 		scope: "s",
 		now_ms: T0,
 		tool_call_models: [],
+		quota_remaining: {},
 	});
 
 const usage: PiUsage = { input: 1_200, output: 400, cacheRead: 18_000, cacheWrite: 0, totalTokens: 19_600, cost: { total: 0.0123 } };

@@ -17,8 +17,11 @@
 # Harbor gets the literal templates '${GEMINI_API_KEY}' / '${OPENROUTER_API_KEY}' and resolves them
 # itself (harbor/utils/env.py:162).
 # B and Best: first reads today's OpenRouter free-model request count; asks before starting when fewer
-# than MIN_FREE_REQUESTS remain. Without a terminal (scripts/run-all.sh) it does not ask: it exits with
-# EXIT_NOT_STARTED (75), as it does when the count can't be read, so a loop can stop there.
+# than MIN_FREE_REQUESTS remain (30, or RUN_MIN_FREE_REQUESTS if set: scripts/run-night.sh sets it for
+# B). Without a terminal (scripts/run-all.sh) it does not ask: it exits with EXIT_NOT_STARTED (75), as it
+# does when the count can't be read, so a loop can stop there. The count read is passed to the plugin as
+# ROUTER_QUOTA_REMAINING={"openrouter_free":<n>} (numbers only), which quota_guard counts down from; if
+# it can't be read, nothing is passed and the plugin treats it as 0 (no step down into Lightning).
 # RUN_CONFIG_JOB_FILE (optional): file to write the job folder path to, before Harbor starts.
 # Output: runs/<config>/<job>/ (gitignored). Afterwards: reward, provider errors, plugin_loaded, decisions.
 set -euo pipefail
@@ -38,7 +41,10 @@ LIGHTNING="openrouter/nvidia/nemotron-3.5-lightning:free"
 # 00:00 UTC (https://openrouter.ai/docs/api/api-reference/api-keys/get-current-key, read 11 Dec 2026).
 KEY_URL="https://openrouter.ai/api/v1/key"
 KEY_DOC="https://openrouter.ai/docs/api/api-reference/api-keys/get-current-key"
-MIN_FREE_REQUESTS=30
+MIN_FREE_REQUESTS="${RUN_MIN_FREE_REQUESTS:-30}"
+[[ "$MIN_FREE_REQUESTS" =~ ^[0-9]+$ ]] || { echo "error: RUN_MIN_FREE_REQUESTS must be a whole number, got '$MIN_FREE_REQUESTS'" >&2; exit 2; }
+QUOTA_GROUP="openrouter_free"   # policy/policy.yaml: daily_quota.group of the OpenRouter :free model
+QUOTA_REMAINING=""              # set by check_openrouter_quota when OpenRouter reports a count
 EXIT_NOT_STARTED=75   # quota too low or unreadable; nothing was started
 
 usage() { sed -n '4,13p' "$0" >&2; exit 2; }
@@ -148,8 +154,11 @@ else:
   echo "  (GET $KEY_URL, data.free_model_daily_requests; fields per $KEY_DOC)"
   if ! [[ "$remaining" =~ ^[0-9]+$ ]]; then
     confirm "OpenRouter did not report data.free_model_daily_requests.remaining"
-  elif [ "$remaining" -lt "$MIN_FREE_REQUESTS" ]; then
-    confirm "Only $remaining OpenRouter free-model requests left today (fewer than $MIN_FREE_REQUESTS; reset 00:00 UTC; failed attempts count too, openrouter.ai/pricing)"
+  else
+    QUOTA_REMAINING="$remaining"
+    if [ "$remaining" -lt "$MIN_FREE_REQUESTS" ]; then
+      confirm "Only $remaining OpenRouter free-model requests left today (fewer than $MIN_FREE_REQUESTS; reset 00:00 UTC; failed attempts count too, openrouter.ai/pricing)"
+    fi
   fi
 }
 
@@ -183,11 +192,20 @@ AE=(
 if [ "$SWITCH_TEST" = 1 ]; then
   AE+=(--ae "ROUTER_ENGINE_CONFIG=$REMOTE_SWITCHTEST")
 fi
+# Numbers only. Harbor keeps --ae values literal (harbor/cli/utils.py:210-232) and Daytona shell-quotes
+# them (environments/daytona/environment.py:2102).
+QUOTA_JSON="not passed (the plugin treats it as 0: no step down into Lightning)"
+if [ -n "$QUOTA_REMAINING" ]; then
+  QUOTA_JSON="{\"$QUOTA_GROUP\":$QUOTA_REMAINING}"
+  AE+=(--ae "ROUTER_QUOTA_REMAINING=$QUOTA_JSON")
+fi
 for key in "${KEYS[@]}"; do
   AE+=(--ae "${key}=\${${key}}")   # literal ${KEY}: Harbor expands it, the shell does not
 done
 
 echo "config $CONFIG | task $TASK_ID | model $MODEL | ROUTER_OFF=$OFF | engine $ENGINE | switch test $SWITCH_TEST | pi $PI_VERSION | daytona, storage ${STORAGE_CAP_MB} MB"
+echo "ROUTER_QUOTA_REMAINING: $QUOTA_JSON"
+
 echo "job: $JOBS_DIR/$JOB"
 echo
 
@@ -267,6 +285,12 @@ for d in (r for r in records if r.get("type") == "decision"):
         print(f"                  {reasons[0]}")
     if fired:
         print(f"                  fired: {fired}")
+for q in (r for r in records if r.get("type") == "quota"):
+    groups = ", ".join(f"{g.get('group')} start {g.get('start')} (reported {g.get('reported')}), {g.get('requests')} request(s), {g.get('remaining')} left"
+                       for g in q.get("groups") or []) or "no groups"
+    print(f"{'quota ' + str(q.get('phase')) + ':':<16}{q.get('source')} | {groups} | guard below {q.get('min_remaining')}")
+    for problem in q.get("problems") or []:
+        print(f"                  problem: {problem}")
 for r in (r for r in records if r.get("type") in ("switch_test_end", "floor_unmet_abort")):
     detail = {k: v for k, v in r.items() if k not in ("type", "schema_version", "timestamp", "task_id")}
     print(f"session ended:  {r['type']} {json.dumps(detail)}")

@@ -21,6 +21,7 @@ models:
     assumed_cache_lifetime_s: 300       # ASSUMED: implicit-cache lifetime is not published
     rpm: 60                         # ASSUMED example limit
     requires_thought_signatures: true   # Gemini 3 and later: function calls need thought signatures (example)
+    daily_quota: null                # no daily request cap guarded for this model (example)
 
   - id: gemini-3.8-flash
     provider: google
@@ -34,6 +35,7 @@ models:
     assumed_cache_lifetime_s: 300       # ASSUMED
     rpm: 60                         # ASSUMED example limit
     requires_thought_signatures: true   # Gemini 3 and later: function calls need thought signatures (example)
+    daily_quota: null                # no daily request cap guarded for this model (example)
 
   - id: gemini-4-hydrogen
     provider: google
@@ -47,6 +49,7 @@ models:
     assumed_cache_lifetime_s: 300       # ASSUMED
     rpm: 60                         # ASSUMED example limit
     requires_thought_signatures: true   # Gemini 3 and later: function calls need thought signatures (example)
+    daily_quota: null                # no daily request cap guarded for this model (example)
 
 cost_ceiling_per_task_usd: 0.50    # example value
 latency_target_ms: 60000           # example value. Rule latency_over_target: if the median of the current
@@ -81,3 +84,7 @@ no_switch:
   min_engine_confidence: 0.55        # the engine's own advice is less confident than this
   max_step_up_premium_usd: 0.05      # a step up whose next call costs this much more than staying
   max_step_down_payback_calls: 5     # a step down whose extra cost now takes more calls than this to repay
+
+# quota_guard: refuse a step down into a model whose daily_quota group has fewer requests than this left
+# today. No model here has a daily_quota, so the guard never fires (example value).
+quota_guard_min_remaining: 0

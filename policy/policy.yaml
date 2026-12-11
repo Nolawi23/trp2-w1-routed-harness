@@ -6,11 +6,14 @@
 # Prices are list prices per million tokens; sources and dates are in notes/model-facts.md.
 # Values marked ASSUMED are not published; check them against what Pi reports (usage.cacheRead).
 # rpm is the provider's requests-per-minute limit; the plugin paces at floor(0.8 x rpm) (pacer.ts).
-# Daily caps are not enforced by the plugin: OpenRouter :free allows 50 requests/day (1,000/day after
-# 10 credits bought) and the Gemini free tier 500/day for Flash-Lite (see notes/model-facts.md).
+# daily_quota names the provider's per-day request cap a model counts toward (null: none guarded).
+# The plugin does not stop a run at a cap; quota_guard (below) only refuses a step down into a model
+# whose cap is nearly spent. OpenRouter :free allows 50 requests/day (1,000/day after 10 credits
+# bought); the Gemini free tier 500/day for Flash-Lite (AI Studio, not in the repo; notes/model-facts.md).
 # Pi's retries (settings.json, written by harbor_agents/routed_pi.py) also spend these caps: OpenRouter
-# counts failed attempts toward the :free daily cap (openrouter.ai/pricing, FAQ, read 11 Dec 2026);
-# scripts/run-config.sh reads OpenRouter's count before each B or Best run.
+# counts failed attempts toward the :free daily cap (evidence/sources/openrouter-pricing-faq.md);
+# scripts/run-config.sh reads OpenRouter's count before each B or Best run and passes it to the plugin
+# as ROUTER_QUOTA_REMAINING; the plugin counts its own requests down from there (plugin/src/quota.ts).
 #
 # Version history (all 11 Dec 2026, before any held-out run):
 #   1: ran only in the first switch-test smoke.
@@ -18,12 +21,14 @@
 #   3: requires_thought_signatures per model (gemini_signature_lock in decide.ts).
 #   4: same values as 3. Raised because the plugin now fails closed when a floor needs a tier the lock
 #      forbids: it ends the session before the call (floor_unmet_abort trace line), so no work runs below
-#      a floor (plugin 0.4.0). FROZEN: version 4 is used, unchanged, for every held-out run of A, B and Best.
+#      a floor (plugin 0.4.0).
+#   5: daily_quota per model and quota_guard_min_remaining (rule quota_guard, plugin 0.5.0). Other values
+#      as in 4. FROZEN: version 5 is used, unchanged, for every held-out run of A, B and Best.
 #
 # Smoke run used for the evidence below (Flash-Lite pinned, free tier, 11 Dec 2026):
 #   SMOKE = runs/smoke-daytona/20261211T124235Z__pi-1.8.0__macbre__sql-metadata-553/macbre__sql-metadata-553__BCtztPK/agent/pi.txt
 
-version: 4
+version: 5
 
 models:
   # Tier 1: NVIDIA Nemotron 3.5 Lightning, free variant on OpenRouter.
@@ -48,6 +53,13 @@ models:
     assumed_cache_lifetime_s: 300       # ASSUMED
     rpm: 20                             # OpenRouter :free models: 20 requests/minute (limits page, read 11 Dec 2026)
     requires_thought_signatures: false  # OpenAI-style chat completions via OpenRouter: no thought signatures
+    # 50 :free requests per day with fewer than 10 credits bought (evidence/sources/openrouter-limits.md,
+    # read 11 Dec 2026 18:46 UTC; the docs don't say per account or per model). Failed attempts count
+    # (evidence/sources/openrouter-pricing-faq.md). The group name is the key run-config.sh uses in
+    # ROUTER_QUOTA_REMAINING.
+    daily_quota:
+      group: openrouter_free
+      limit: 50
 
   # Tier 2: Google Gemini 3.5 Flash-Lite (Gemini API, Standard tier, paid list prices).
   # Pi catalog: google.json "chat:gemini-3.5-flash-lite", cost 0.3/2.5/0.03/0.
@@ -73,6 +85,9 @@ models:
     # (runs/smoke-switchtest/20261211T185149Z__Best-switchtest-lightning__macbre__sql-metadata-553/macbre__sql-metadata-553__KqNeYuw (copy: evidence/smoke/...), agent/router/trace.jsonl line 7).
     # Pi 1.8.0 sends other models' tool calls without one (pi-ai dist/api/google-shared.js:159-162, 271-281).
     requires_thought_signatures: true
+    # null: not guarded. Flash-Lite is the top tier, so no step down ever goes into it, and its 500/day
+    # free-tier cap is read from AI Studio only (not in the repo).
+    daily_quota: null
 
 # Reason: about 1.5x a long all-Flash-Lite task (~60 calls x ~30K-token prompts, uncached, ~$0.60 at list price).
 cost_ceiling_per_task_usd: 1.00
@@ -108,3 +123,13 @@ no_switch:
   min_engine_confidence: 0.55        # the engine's own advice is less confident than this
   max_step_up_premium_usd: 0.05      # a step up whose next call costs this much more than staying
   max_step_down_payback_calls: 5     # a step down whose extra cost now takes more calls than this to repay
+
+# quota_guard: refuse a step down into a model whose daily_quota group has fewer requests than this left
+# today (plugin counts: run-config.sh's reading minus the session's own requests, failed attempts included).
+# Why a guard: Best starts on Flash-Lite, and once Lightning has made tool calls gemini_signature_lock
+# forbids the step back up, so the rest of the task runs on Lightning's daily requests.
+# Reason for 25: one call can spend up to 18 requests when every try fails: 6 session attempts
+# (retry.maxRetries 5, harbor_agents/routed_pi.py; Pi 1.8.0 dist/core/agent-session.js:3233-3242) x 3 HTTP
+# requests each (retry.provider.maxRetries 2; pi-ai dist/utils/provider-retry.js:77-99). 25 leaves room for
+# one fully failed call plus 7 more. It is half the 50/day cap; it does not guarantee a task finishes.
+quota_guard_min_remaining: 25

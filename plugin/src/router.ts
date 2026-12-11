@@ -11,6 +11,10 @@
  *   ROUTER_OFF        optional: "1" records usage only and never changes the model
  *   ROUTER_ENGINE_CONFIG  optional, smoke runs only: another engines config (engines.switchtest.yaml);
  *                         its switch_test may end the session with ctx.abort() (switch_test_end line)
+ *   ROUTER_QUOTA_REMAINING  requests left today per policy daily_quota group, a JSON object such as
+ *                         {"openrouter_free":37} (scripts/run-config.sh). Missing or unreadable: every
+ *                         group starts at 0, so quota_guard refuses every step down into it (fail closed);
+ *                         the quota line records why, and with routing on stderr says so (quota.ts)
  *
  * plugin_loaded also records Pi's retry settings as Pi will read them: <agent dir>/settings.json, where
  * the agent dir is PI_CODING_AGENT_DIR or ~/.pi/agent (dist/config.js:492, 517-530;
@@ -29,16 +33,17 @@
  *                            start time for the attempt
  *   before_provider_request  pacing: waits for this model's next slot under its rpm limit (pacer.ts),
  *                            also when routing is off, and writes a pace line for each wait; then
- *                            takes the attempt's start time, after the wait (observe only: returns
- *                            nothing)
- *   after_provider_response  remembers an HTTP error status for the attempt
+ *                            takes the attempt's start time, after the wait, and counts one request
+ *                            against the model's daily quota group (observe only: returns nothing)
+ *   after_provider_response  remembers an HTTP error status for the attempt; every response after the
+ *                            attempt's first is a provider-level retry, one more request (quota.ts)
  *   message_end (assistant)  error -> provider_error line, Pi retries the same call;
  *                            otherwise usage, latency and stop reason into the cache tracker, the
  *                            latency log, the ledger and the trace
  *   tool_result              run signals; tool-result text for the next prompt estimate
  *   turn_end                 close the turn's signals; decide for the next call and apply it
  *   session_compact          reset the session's cache scope; compaction line
- *   session_shutdown         task_end line; receipt.json, receipt.txt, route.txt
+ *   session_shutdown         quota line (phase end), task_end line; receipt.json, receipt.txt, route.txt
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -52,7 +57,8 @@ import { CacheTracker, promptTokens } from "./estimator.ts";
 import { LatencyLog } from "./latency.ts";
 import { Pacer } from "./pacer.ts";
 import type { AssistantMessageLike, MessageLike, PiApiLike, PiContextLike, PiEventName, PiEvents } from "./pi-types.ts";
-import { findModel, loadPolicyFile, modelKey, type Policy, type YamlParser } from "./policy.ts";
+import { findModel, loadPolicyFile, type ModelRef, modelKey, type Policy, type YamlParser } from "./policy.ts";
+import { parseQuotaRemaining, QUOTA_ENV, QuotaLedger } from "./quota.ts";
 import { buildReceipt, Ledger, receiptText, routeText } from "./receipt.ts";
 import { promptChars, SignalTracker } from "./signals.ts";
 import {
@@ -67,7 +73,7 @@ import {
 	TraceWriter,
 } from "./trace.ts";
 
-export const PLUGIN_VERSION = "0.4.0";
+export const PLUGIN_VERSION = "0.5.0";
 export const TRACE_FILE = "trace.jsonl";
 export const RECEIPT_JSON = "receipt.json";
 export const RECEIPT_TXT = "receipt.txt";
@@ -240,6 +246,32 @@ export function startRouter(pi: PiApiLike, deps: RouterDeps): Router {
 	});
 	if (settings.off) writer.routingOff({ reason: "ROUTER_OFF=1: usage is recorded, the model is never changed" });
 
+	const quota = new QuotaLedger(policy, parseQuotaRemaining(deps.env[QUOTA_ENV], policy));
+	const writeQuota = (phase: "start" | "end"): void => {
+		const remaining = quota.remaining();
+		writer.quota({
+			phase,
+			source: quota.start.source,
+			min_remaining: policy.quota_guard_min_remaining,
+			groups: [...quota.start.groups].map(([group, g]) => ({
+				group,
+				limit: g.limit,
+				reported: g.reported,
+				start: g.start,
+				requests: quota.used(group),
+				remaining: remaining[group],
+			})),
+			problems: quota.start.problems,
+		});
+	};
+	writeQuota("start");
+	if (!settings.off && quota.start.problems.length > 0) {
+		stderr(`router: ${QUOTA_ENV}: ${quota.start.problems.join("; ")}`);
+	}
+	/** The model of the attempt in flight and the HTTP responses seen for it (provider-level retries). */
+	let attemptModel: ModelRef | null = null;
+	let attemptResponses = 0;
+
 	const cache = new CacheTracker();
 	const latency = new LatencyLog();
 	const ledger = new Ledger(policy);
@@ -296,6 +328,7 @@ export function startRouter(pi: PiApiLike, deps: RouterDeps): Router {
 			scope: SESSION_SCOPE,
 			now_ms: now(),
 			tool_call_models: toolCallModels,
+			quota_remaining: quota.remaining(),
 		});
 		let applied: Applied = { set_model: "not_needed", model: modelKey(current), effort: "not_applied" };
 		if (decision.to.tier < decision.floor.tier) {
@@ -410,6 +443,7 @@ export function startRouter(pi: PiApiLike, deps: RouterDeps): Router {
 
 	function finish(): void {
 		if (writer.ended) return;
+		writeQuota("end");
 		const status: TaskOutcome["pi_status"] =
 			lastStop === "error" ? "error" : lastStop === "aborted" || endedByPlugin ? "aborted" : "completed";
 		writer.endTask({ pi_status: status, calls: ledger.calls.length, total_cost_usd: ledger.spentUsd() });
@@ -445,9 +479,15 @@ export function startRouter(pi: PiApiLike, deps: RouterDeps): Router {
 	on("before_provider_request", async (_event, ctx) => {
 		await pace(ctx);
 		startAttempt(); // after the wait: latency is the provider's, not the pacer's
+		attemptModel = ctx.model ? { provider: ctx.model.provider, id: ctx.model.id } : null;
+		attemptResponses = 0;
+		if (attemptModel) quota.count(attemptModel); // failed attempts count too (OpenRouter counts them)
 	});
 	on("after_provider_response", (event) => {
 		if (event.status >= 400) httpStatus = event.status;
+		attemptResponses++;
+		// A second response in one attempt is a provider-level retry: another HTTP request (quota.ts).
+		if (attemptResponses > 1 && attemptModel) quota.count(attemptModel);
 	});
 	on("message_end", (event) => {
 		if (isAssistant(event.message)) onAssistantEnd(event.message);
