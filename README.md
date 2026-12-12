@@ -1,62 +1,64 @@
 # trp2-w1-routed-harness
 
-10 Academy TRP2 Week 1, **"The Routed Harness"**: a routing plugin for the Pi coding agent (1.8.0) that picks the model for each LLM call, evaluated on five held-out SWE-rebench tasks through Harbor 0.28.0.
+10 Academy TRP2 Week 1, **"The Routed Harness"**: a routing plugin for the Pi coding agent (`1.8.0`) that picks the model for each LLM call under a separate policy file (`policy/policy.yaml`, version 5), evaluated on five held-out SWE-rebench tasks through Harbor (`0.28.0`) on Daytona cloud sandboxes.
 
-**Versions:** Pi 1.8.0 and Harbor 0.28.0, both pinned. Harbor installs the pinned Pi only with `--ak version=1.8.0`; without it Harbor installs `@latest` (`harbor/agents/installed/pi.py:263-282`).
+- **Versions & tag:** Current plugin is **`0.6.0`** (merged at `f0289d7`, 207 tests: adds `subtask`, `/route`, `/route off`). All graded held-out runs of A, B and Best used tag **`best-heldout-v5`** (`e839c03`, plugin `0.5.0`, policy v5 frozen; per tutor ruling, those runs stay as the graded result and the `0.6.0` demo is reported separately).
+- **Pool:** **A** = `google/gemini-3.5-flash-lite` pinned ($0.30 / $0.03 cached / $2.50 per 1M); **B** = `openrouter/nvidia/nemotron-3.5-lightning:free` pinned ($0.025 / $0.005 / $0.10 paid reference); **Best** = routing between them (starts on Flash-Lite, engine `rules`). A and B load the same plugin with `ROUTER_OFF=1` (pacing and usage records only).
+- **How it loads:** Harbor's `--ak` forbids `-e`, so `harbor_agents/routed_pi.py` (`--agent harbor_agents.routed_pi:RoutedPi`) uploads `plugin/` and `policy/`, adds `--extension`, pins Pi (`--ak version=1.8.0`), and starts Pi in `/testbed` for all three configs ([DESIGN.md](DESIGN.md)).
 
-**Where runs happen:** Daytona cloud sandboxes.
-- Harbor runs on a Mac and only orchestrates (`--env daytona`). Docker, Pi and the verifier run in the sandbox.
-- The Daytona account is Tier 1, on $100 of free credit. That comes from the dashboard and is **not independently verifiable**.
-- Sandbox storage is capped at 10 GiB (`--override-storage-mb 10240`), below the tasks' 16 GiB request (KNOWN_GAPS.md #1).
-- Trials run one at a time (KNOWN_GAPS.md #18).
-- The earlier GitHub Codespace setup is no longer used: the account was locked for billing on 11 Dec 2026 (notes/LOG.md).
+## Free-tier & sandbox limits
 
-**Pool:** Gemini 3.5 Flash-Lite (Google) and Nemotron 3.5 Lightning `:free` via OpenRouter (NVIDIA), both on free tiers. Configs: **A** = Flash-Lite pinned, **B** = Lightning pinned, **Best** = routing between them. Prices and limits are in notes/model-facts.md.
+- **Google Gemini 3.5 Flash-Lite (free tier):** 15 RPM (observed; paced to 12 RPM), **250K input tokens/min** (unpaced; ended 9 of 10 A/Best runs; Pi does not retry Google quota 429s), 500 requests/day (AI Studio, not independently verifiable).
+- **OpenRouter Nemotron 3.5 Lightning `:free`:** 20 RPM (paced to 16 RPM), **50 requests/day** (failed attempts count; B was quota-limited on 4/5 tasks).
+- **Daytona Tier 1:** 10 GiB per-sandbox storage cap (`--override-storage-mb 10240`), 10 GiB org RAM (trials run one at a time), network whitelist (`evidence/sources/daytona-whitelist.md`).
 
-**Working directory:** Pi starts in the task's repository, `/testbed`, in all three configs (A, B, Best). The agent class sets this, and it was applied before any held-out run (`harbor_agents/routed_pi.py:166-194`, commit `dcd61b1`; KNOWN_GAPS.md #28).
+## Run commands
 
-## Install
+Requires `DAYTONA_API_KEY`, `GEMINI_API_KEY` (A, Best), and `OPENROUTER_API_KEY` (B, Best) in the environment (or `~/.config/trp2/keys.env`, sourced by `scripts/run-all.sh` and `scripts/run-night.sh`).
 
-TODO: written once the Harbor agent class (`harbor_agents/`) and the run script exist and are tested.
+```bash
+# Single task (A, B, or Best)
+scripts/run-config.sh A    <task_id>
+scripts/run-config.sh B    <task_id>
+scripts/run-config.sh Best <task_id>
 
-How the plugin gets into Pi: Harbor's `--ak` can't add Pi's `-e` flag. A custom agent class (`--agent module:Class`) therefore uploads `plugin/` and `policy/` and adds `--extension` (DESIGN.md, "How it loads").
+# All 5 held-out tasks for one config (serially, one trial at a time)
+scripts/run-all.sh A    nesquena__hermes-webui-330_interface pyinfra-dev__pyinfra-1679_interface copier-org__copier-2646 olofk__fusesoc-776_interface sigma67__ytmusicapi-909_interface
+scripts/run-all.sh B    nesquena__hermes-webui-330_interface pyinfra-dev__pyinfra-1679_interface copier-org__copier-2646 olofk__fusesoc-776_interface sigma67__ytmusicapi-909_interface
+scripts/run-all.sh Best nesquena__hermes-webui-330_interface pyinfra-dev__pyinfra-1679_interface copier-org__copier-2646 olofk__fusesoc-776_interface sigma67__ytmusicapi-909_interface
 
-**Plugin status:**
-- Core committed in `d215e3d` (105 tests) and Pi wiring in `0cf289f` (134 tests). Both counts are from the commit messages.
-- Pacing, the agent class and the run scripts are in `d9eb2ed`. Policy version 4, failing closed below a floor, and `/testbed` are in `dcd61b1` (161 tests).
+# Unattended night loop (switch test -> B -> A; optional B stop threshold, default 30)
+scripts/run-night.sh [B_MIN_FREE_REQUESTS]
 
-## Run
+# Plugin 0.6.0 sub-task demo (practice task, non-graded; explicitly prompts one subtask call)
+scripts/run-config.sh Best macbre__sql-metadata-553 --subtask-demo
 
-TODO: as above. Smoke test (plain Pi, no plugin): `scripts/smoke-daytona.sh oracle <task_id>` / `scripts/smoke-daytona.sh pi <task_id>`.
+# Rebuild RESULTS.md from run folders and HELDOUT.md (standard library only)
+python3 eval/results.py -o RESULTS.md
 
-Two flags every Gemini run needs (KNOWN_GAPS.md #17):
-- `--sm`: Harbor otherwise renames the provider `google` to `gemini`, which Pi 1.8.0 doesn't have.
-- `--ae 'GEMINI_API_KEY=${GEMINI_API_KEY}'`, in single quotes, so that Harbor expands the variable itself.
+# Plugin unit tests (207 tests, Node >= 22.19)
+node --test "plugin/test/*.test.ts"
+```
 
-## Results
+## Results & evidence
 
-`python3 eval/results.py -o RESULTS.md` builds RESULTS.md from the run folders and HELDOUT.md (standard library only).
+- **[RESULTS.md](RESULTS.md):** graded held-out results table (generated by `eval/results.py` from `runs/A/`, `runs/B/`, `runs/Best/` and [HELDOUT.md](HELDOUT.md)).
+- **`runs/{A,B,Best}/`:** held-out trial folders (traces, Pi sessions, Harbor `result.json`, verifier `reward.txt`).
+- **`evidence/`:** committed copies of smoke runs (`evidence/smoke/`), the `0.6.0` sub-task demo (`evidence/smoke-subtask/`), night-run logs (`evidence/night__20261211T200323Z/`), and dated excerpts of provider price/limit/whitelist pages (`evidence/sources/`).
 
 ## Documents
 
-Every fact in these documents names its evidence: a file in this repo where one exists, otherwise a web page or a Slack post. The tutors note that the grader can't open links inside documents (Slack #all-announcement, 10 Dec), so the page lines our numbers depend on are excerpted, dated, in [evidence/sources/](evidence/sources/) (KNOWN_GAPS.md #22).
-
-Run logs under runs/ and evidence/ contain Pi's built-in system prompt as Pi printed it at runtime; no Pi source code is copied into this repository (plugin/ holds only our code and hand-written type declarations citing Pi file:line).
-
 | File | What |
 |---|---|
+| [RESULTS.md](RESULTS.md) | Graded held-out results (tag `best-heldout-v5`, policy v5) |
+| [MEMO.md](MEMO.md) | Recommendation based on the held-out results |
+| [DESIGN.md](DESIGN.md) | Architecture, decision flow, policy v5, pacing, trace/receipts, `0.6.0` sub-task & `/route` (extended detail in [notes/design-detail.md](notes/design-detail.md)) |
+| [POLICY.md](POLICY.md) | Routing policy v5 in plain words, each rule with its code at `e839c03` |
 | [HELDOUT.md](HELDOUT.md) | The five held-out tasks, as posted |
-| [PREDICTIONS.md](PREDICTIONS.md) | Failure predictions with probabilities |
-| [DESIGN.md](DESIGN.md) | DRAFT: how the plugin loads, pool, engines, routing levels, switch-cost model, compaction, model-change timing |
-| [FAILURES.md](FAILURES.md) | DRAFT: every failure seen, matched to PREDICTIONS.md |
-| [KNOWN_GAPS.md](KNOWN_GAPS.md) | DRAFT: what is missing, assumed or unproven |
-| [POLICY.md](POLICY.md) | DRAFT: the routing policy (version 5, frozen) in plain words, each rule with its code |
-| [CLAIMS.md](CLAIMS.md) | DRAFT: every claim with its evidence and confidence, plus findings nobody asked about |
-| [MEMO.md](MEMO.md) | DRAFT skeleton: the recommendation, after the results |
+| [PREDICTIONS.md](PREDICTIONS.md) | Failure predictions committed before the held-out tasks were known |
+| [FAILURES.md](FAILURES.md) | Every failure seen, matched to PREDICTIONS.md |
+| [KNOWN_GAPS.md](KNOWN_GAPS.md) | What is missing, assumed, quota-limited, or unproven |
+| [CLAIMS.md](CLAIMS.md) | Every claim with its evidence and confidence, plus extra findings |
 | [notes/LOG.md](notes/LOG.md) | Dated event log with evidence paths |
-| [notes/LOG-backfill.md](notes/LOG-backfill.md) | Where each 7–11 Dec log item came from (the author's earlier chats) |
-| [notes/LOG-backfill-check.md](notes/LOG-backfill-check.md) | How each backfill item was checked, and where it was merged |
-| [notes/model-facts.md](notes/model-facts.md) | Prices, limits and model ids, with sources |
-| [notes/harbor-findings.md](notes/harbor-findings.md) | Harbor's Pi adapter and flags, with source references |
-| [evidence/smoke/](evidence/smoke/) | The Daytona smoke runs (oracle, plain Pi, Best switch test), copied byte for byte from runs/ |
-| [evidence/sources/](evidence/sources/) | Dated excerpts of the provider pages our prices and limits come from |
+| [notes/model-facts.md](notes/model-facts.md) | Prices, limits, and model ids with sources |
+| [notes/harbor-findings.md](notes/harbor-findings.md) | Harbor's Pi adapter and flags (`--sm`, `--ae`), with source references |

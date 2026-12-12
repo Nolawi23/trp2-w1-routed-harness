@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "task_id": "macbre__sql-metadata-553",
+  "engine": "rules",
+  "routing": "on",
+  "policy_version": 5,
+  "calls": 18,
+  "failed_attempts": 1,
+  "switches": 0,
+  "subtasks": 1,
+  "model_mix": [
+    {
+      "model": "google/gemini-3.5-flash-lite",
+      "tier": 2,
+      "calls": 18,
+      "share": 1,
+      "prompt_tokens": 355245,
+      "cache_read_tokens": 285462,
+      "output_tokens": 2778,
+      "cost_usd": 0.03644376
+    }
+  ],
+  "cost_usd": {
+    "at_policy_prices": 0.03644376,
+    "unpriced_calls": 0,
+    "reported_by_pi": 0.03644376,
+    "subtasks": 0.02114245,
+    "total_with_subtasks": 0.05758621
+  },
+  "cache": {
+    "cache_read_tokens": 285462,
+    "prompt_tokens": 355245,
+    "hit_rate": 0.8035637377021492
+  },
+  "pinned_a": {
+    "label": "estimate",
+    "model": "google/gemini-3.5-flash-lite",
+    "cost_usd": 0.03644376,
+    "method": "each call's reported tokens (input, cacheRead, cacheWrite, output) priced at this model's policy prices; a real pinned run would make different calls, so this is not a measurement",
+    "difference_usd": 0
+  }
+}

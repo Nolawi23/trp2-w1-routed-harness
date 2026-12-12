@@ -80,8 +80,13 @@ METHOD = [
     "**Latency** per call: the router trace's `latency_ms` (measured after any pacing wait) when the trace exists; "
     "otherwise the session entry time minus `message.timestamp` (request start). **Wall** = result.json "
     "`finished_at - started_at`.",
+    "**Provider errors & ended by.** `provider errors [S]` counts failed assistant messages by HTTP status from Pi's "
+    "session `errorMessage`. `ended by [S,X]` classifies the final assistant message and `task_end.outcome.pi_status` "
+    "as `completed`, `Google 429 input-tokens-per-minute` (`GenerateContentInputTokensPerModelPerMinute-FreeTier`), "
+    "`OpenRouter daily-limit 429` (`free-models-per-day`, labelled `quota-limited (0 successful calls)` when ok = 0 "
+    "or `quota-limited after N calls` when ok > 0), or `other`.",
     "**Per-config numbers** (costs, medians) use counted attempts only. A held-out id without a counted attempt counts "
-    "as not passed.",
+    "as not passed. Sample size is n=5 tasks (1 trial each); no statistical significance claims are made.",
 ]
 ACTUAL_SPEND = (
     "**Actual spend: $0.00.** Every run uses free tiers (Gemini API free tier, OpenRouter `:free` models) and no "
@@ -383,6 +388,7 @@ class Trial:
     def _calls(self, prices: dict):
         self.ok = self.failed = 0
         self.errors: dict[str, int] = {}
+        self.last_assistant: dict | None = None
         self.tok = {"input": 0, "cacheRead": 0, "cacheWrite": 0, "output": 0}
         self.cost = {"uncached": 0.0, "cached": 0.0, "output": 0.0}
         self.cost_known = True
@@ -408,6 +414,7 @@ class Trial:
                     msg, entry_ts = r.get("message") or {}, None
                 if msg.get("role") != "assistant":
                     continue
+                self.last_assistant = msg
                 if msg.get("stopReason") in ("error", "aborted"):
                     self.failed += 1
                     st = error_status(msg)
@@ -460,6 +467,8 @@ class Trial:
         self.switches = None
         self.trace_latencies: list[float] = []
         self.trace_errors: dict[str, int] = {}
+        self.task_end_status: str | None = None
+        self.last_trace_error: dict | None = None
         if not self.has_trace:
             return
         records, bad = read_jsonl(self.f_trace)
@@ -493,6 +502,11 @@ class Trial:
             elif t == "provider_error":
                 st = str(r.get("http_status")) if r.get("http_status") is not None else "unknown"
                 self.trace_errors[st] = self.trace_errors.get(st, 0) + 1
+                self.last_trace_error = r
+            elif t == "task_end":
+                outcome = r.get("outcome") or {}
+                if isinstance(outcome.get("pi_status"), str):
+                    self.task_end_status = outcome["pi_status"]
         if finished != self.ok:
             self.flags.append(f"trace has {finished} finished call(s), Pi's session {self.ok} ({rel(self.f_trace)})")
         if sum(self.trace_errors.values()) != self.failed:
@@ -501,6 +515,34 @@ class Trial:
     @property
     def latencies(self):
         return (self.trace_latencies, "X") if self.has_trace else (self.session_latencies, "S")
+
+    @property
+    def provider_errors_text(self) -> str:
+        if self.calls_source is None:
+            return "unknown"
+        if not self.errors:
+            return "none"
+        return ", ".join(f"{s} x{n}" for s, n in sorted(self.errors.items()))
+
+    @property
+    def ended_by(self) -> str:
+        msg = self.last_assistant
+        stop = msg.get("stopReason") if msg else None
+        if self.task_end_status == "completed" or (stop not in (None, "error", "aborted") and self.task_end_status != "error"):
+            return "completed"
+        err_text = (msg.get("errorMessage") if msg else None) or ((self.last_trace_error or {}).get("message") or "")
+        if "GenerateContentInputTokensPerModelPerMinute-FreeTier" in err_text or "generate_content_free_tier_input_token_count" in err_text:
+            return "Google 429 input-tokens-per-minute"
+        if "free-models-per-day" in err_text:
+            label = "quota-limited (0 successful calls)" if self.ok == 0 else f"quota-limited after {self.ok} calls"
+            return f"OpenRouter daily-limit 429 — {label}"
+        if stop == "aborted" or self.task_end_status == "aborted":
+            return "other (aborted)"
+        if self.exception_type:
+            return f"other (Harbor {self.exception_type})"
+        if msg and stop == "error":
+            return f"other (error {error_status(msg)})"
+        return "other (unknown)"
 
     # -- cross-check with Harbor's own totals (J)
     def _harbor_check(self, result: dict):
@@ -617,7 +659,7 @@ def plugin_violations(t: Trial, routing_config: bool) -> list:
 SPLIT_KEYS = ("uncached", "cached", "output")
 
 TASK_HEADER = (
-    "| id | attempt | reward [R] | calls ok / failed [S] | uncached input [S] | cache read [S] | cache write [S] "
+    "| id | attempt | reward [R] | calls ok / failed [S] | provider errors [S] | ended by [S,X] | uncached input [S] | cache read [S] | cache write [S] "
     "| output [S] | prompt [S] | cache hit [S] | ref. cost uncached in [S,P] | ref. cost cached in [S,P] "
     "| ref. cost output [S,P] | ref. cost total [S,P] | median latency/call [X or S] | wall [J] | switches [X] |"
 )
@@ -645,6 +687,8 @@ def task_row(t: Trial, marker: str | None = None) -> str:
         f"{t.label}, last attempt: **{marker}**" if marker else t.label,
         reward,
         f"{t.ok} / {t.failed}" if have else "unknown (no Pi log)",
+        t.provider_errors_text,
+        t.ended_by,
         tok("input"),
         tok("cacheRead"),
         tok("cacheWrite"),
@@ -745,6 +789,10 @@ def build(args) -> str:
     policy_rel = rel(policy_path)
     L = [
         "# Results",
+        "",
+        "Held-out runs used plugin tag `best-heldout-v5` (`e839c03`, policy version 5); 5 tasks × 1 trial each; free tiers ($0.00 actual spend). "
+        "Per the tutor's ruling, these original held-out runs are the graded result. "
+        "The `/route` and sub-task demo (plugin `0.6.0`) is not a graded row.",
         "",
         f"Generated by `eval/results.py` on {dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}. "
         f"Held-out ids: {len(heldout)}, from `{rel(heldout_path)}`. Prices: `{policy_rel}` (policy version {prices_version}). "
@@ -883,7 +931,8 @@ def build(args) -> str:
         ]) + " |")
     L.append("")
     L.append("Every per-config number is computed from that config's counted attempts above, whose files are listed under "
-             "each table. Total is the held-out count from HELDOUT.md; a held-out id with no counted attempt counts as not passed.")
+             "each table. Total is the held-out count from HELDOUT.md; a held-out id with no counted attempt counts as not passed. "
+             "Sample size is n=5 tasks (1 trial each); no statistical significance claims are made.")
     L.append("")
 
     L.append("## Flags")

@@ -44,11 +44,11 @@ Each gap names its evidence. Line numbers refer to the working tree on 11 Dec 20
    - RESULTS.md's reference cost for B and Best therefore uses a price nobody paid. Actual spend stays $0.00 (#15).
    - On 11 Dec, a tutor (Maedot, Slack #all-week-1) answered "Yes ofcourse" to a trainee asking whether provider-reported token usage at published commercial prices may be used for routing economics and the 3x rule. That supports pricing B at its paid rate.
    - Evidence: `policy/policy.yaml` (Lightning `price_per_mtok_usd`); `notes/model-facts.md` ("Run pool"); `evidence/sources/openrouter-models-lightning.md`.
-7. **B is capped at 50 requests a day.** OpenRouter `:free` models allow 20 requests/minute and 50/day with fewer than 10 credits bought, and "Failed attempts count toward that daily cap".
-   - Whether the cap is per account or per model is not stated.
-   - The smoke run sent 17 requests to Google for one task that never got past reading files, so five held-out tasks on B may not fit in one day.
+7. **B is quota-limited (50 requests/day on OpenRouter `:free`).** OpenRouter `:free` models allow 20 requests/minute and 50/day with fewer than 10 credits bought, and "Failed attempts count toward that daily cap" (**documented**).
+   - **Observed** in the held-out B runs: `copier`, `fusesoc`, and `ytmusicapi` made 0 successful calls (HTTP 429 `free-models-per-day` on all 6 attempts each), and `pyinfra` stopped after 28 successful calls on the same OpenRouter daily limit (`hermes-webui` completed 44 calls in the prior UTC day's night run).
+   - **Inferred:** B's 0/5 score says nothing about Lightning's ability on those four quota-limited tasks.
    - The plugin doesn't stop a run at the cap. From policy version 5, `quota_guard` refuses Best's step down to Lightning when fewer than 25 of these requests are left (#30).
-   - Evidence: `evidence/sources/openrouter-limits.md`, `evidence/sources/openrouter-pricing-faq.md` (read 11 Dec 2026).
+   - Evidence: `RESULTS.md:52-56`, `:67`, `:96`, `:108-114`; `notes/LOG.md:516-522`, `:527`; `evidence/sources/openrouter-limits.md`, `evidence/sources/openrouter-pricing-faq.md` (read 11 Dec 2026).
 8. **Flash-Lite's free tier is fragile.**
    - 503 "high demand" errors are retried at most 3 times, with 2, 4 and 8 s delays. A longer spike ends the run.
    - Pi's session retry does not retry a quota 429 at all (`pi-ai/dist/utils/retry.js:4-28`, `:261-267`).
@@ -78,11 +78,10 @@ Each gap names its evidence. Line numbers refer to the working tree on 11 Dec 20
       - The slide isn't in the repo, and the claim wasn't checked against Google's docs: **not independently verifiable**.
       - If the plugin ever applies effort, the switch-cost model would have to price it. Today it doesn't.
     - Evidence: `plugin/src/trace.ts:105`, `:309`; `plugin/src/router.ts:226`.
-11. **The sub-task level and `/route` are not built.**
-    - The router uses one cache scope, `session`. `CacheTracker.startSubtask` exists but nothing calls it.
-    - A router loaded with `-e` would not run inside a sub-agent. Pi's sub-agent example spawns a separate `pi --mode json -p --no-session` process and doesn't pass `-e` to it.
-    - `/route` doesn't exist, and it couldn't be used in these runs anyway: commands run only from typed or RPC input, and Harbor's `pi --print` sends only the task text. `route.txt` is written at shutdown instead.
-    - Evidence: `plugin/src/router.ts:56-57`, `:74`, `:324`; `plugin/src/estimator.ts:76-82`; `plugin/PI-1.8.0-API.md:44` and the sub-agent note before §5.
+11. **The sub-task level and `/route` exist only from plugin 0.6.0, built after the held-out runs. Best's held-out runs ran on 0.5.0 (`best-heldout-v5`, `e839c03`) without them.**
+    - **Documented:** in every held-out Best run, a step down to Lightning was one-way (#29): there was no sub-task to get back to Flash-Lite. Plugin 0.6.0 (`f0289d7`) adds a `subtask` tool whose fresh-context child gets a model chosen by `decide()` in a cold cache scope with no tool calls, so `gemini_signature_lock` does not apply there (`plugin/src/router.ts:665-805`; `plugin/src/subtask.ts`), plus `/route` and `/route off` (`router.ts:594-635`; interactive only—Harbor's `pi --print` sends only the task text, though `route.txt` is written at shutdown).
+    - **Observed:** the sub-task demo (`scripts/run-config.sh Best macbre__sql-metadata-553 --subtask-demo`) was prompted via `--subtask-demo` (`ROUTER_SUBTASK_DEMO=1`, `router.ts:647-655`; `subtask.ts:70-72`), `n=1`, on the practice task (`macbre__sql-metadata-553`), scored reward `0`, and `eval/results.py` does not count the child's cost (while `receipt.json` and `task_end` include it; #32). Because `--subtask-demo` explicitly asks the model once to call `subtask`, the demo shows the mechanism works when called, not that the model chooses `subtask` autonomously.
+    - Evidence: `evidence/smoke-subtask/20261212T090731Z__Best-subtask-demo__macbre__sql-metadata-553/macbre__sql-metadata-553__FrsJKj4/agent/router/trace.jsonl:4`, `:43`, `verifier/reward.txt`; `RESULTS.md:3`; `notes/LOG.md:538-551`; `plugin/test/subtask.test.ts`.
 12. **SIGKILL loses the receipt; SIGTERM doesn't.**
     - `receipt.json`, `receipt.txt` and `route.txt` are written only in `session_shutdown`.
     - On SIGTERM or SIGHUP, Pi's print mode disposes the runtime before it exits (143 or 129). That emits `session_shutdown`, so the receipt is written.
@@ -103,13 +102,12 @@ Each gap names its evidence. Line numbers refer to the working tree on 11 Dec 20
 
 ## Measurement
 
-14. **The cached-token question is unproven.**
-    - Pi recorded `cacheRead` 18,320–18,358 per call from request 5 on, on the Flash-Lite free tier. Google's pricing page says free-tier context caching is "Not available".
-    - Pi maps `cacheRead` from `cachedContentTokenCount` (`pi-ai/dist/api/google-generative-ai.js:174-176`), but no raw Google response was saved.
-    - PREDICTIONS.md row B commits to checking the field against one raw response per provider. That check hasn't been done.
-    - Until it is, the cache hit rates in RESULTS.md for Flash-Lite are Pi's numbers, not Google's.
-    - `cacheRead` fell by 8 tokens per call four times and by 6 once. The cause was not found.
-    - Evidence: the smoke run's session `.jsonl`; `evidence/sources/gemini-pricing-flash-lite.md` (read 11 Dec 2026).
+14. **Cached-token pricing on Flash-Lite's free tier is unproven, and the reference cost uses the cached price.**
+    - **Observed:** Pi recorded `cacheRead` 18,320–18,358 per call from request 5 on in the smoke run (and 69.5%–89.5% cache hit rates across held-out A and Best runs), while Google's pricing page says free-tier context caching is "Not available".
+    - **Documented:** Pi maps `cacheRead` from `cachedContentTokenCount` (`pi-ai/dist/api/google-generative-ai.js:174-176`), and `RESULTS.md` prices `cacheRead` at Flash-Lite's cached input price ($0.03/1M vs $0.30/1M uncached). No raw Google response was saved (PREDICTIONS.md row B check not done).
+    - **Inferred / unproven:** whether Google actually cached or discounted those tokens on the free tier is unproven, so A and Best reference costs may understate true uncached input cost.
+    - `cacheRead` fell by 8 tokens per call four times and by 6 once in the smoke run; cause not found.
+    - Evidence: `RESULTS.md:12-13`, `:24`, `:95`, `:97`; `notes/LOG.md:459`; `evidence/sources/gemini-pricing-flash-lite.md` (read 11 Dec 2026).
 15. **Actual spend ($0.00) is stated, not computed.** RESULTS.md says $0.00 because only free tiers were used and no credits were bought. No billing export backs it.
     - Evidence: `eval/results.py` (`ACTUAL_SPEND`).
 16. **Latency comes from different sources.**
@@ -238,15 +236,28 @@ Each gap names its evidence. Line numbers refer to the working tree on 11 Dec 20
       - 25 left doesn't mean the task finishes on Lightning: a long task can need more.
       - Flash-Lite's own daily cap (500, AI Studio, not in the repo) isn't guarded.
     - Tests: `plugin/test/quota.test.ts` (22 tests: policy keys, parsing, counting, the rule, and the router run, including the guard seeing the session's own requests).
-    - Not yet seen in a real run.
+    - **Observed in held-out runs:** `quota_guard` refused a step-down on Best `copier` call 17 when 24 OpenRouter requests remained (`notes/LOG.md:499`). In B's held-out runs, the plugin's quota count included Pi's retries (`max_retries=5`) and the SDK's provider retries (`provider_max_retries=2`), counting 18 requests per failing task and 46 for `pyinfra` (28 ok + 18) while OpenRouter's "used" stopped at 54 (only the 28 ok calls), so the plugin over-counts on errors (the safe direction; **documented** at `plugin/src/router.ts:479-491` at `e839c03`; **observed** in `notes/LOG.md:520-521`, `:525`, `:529`, `:531-535`).
 
 ## Limits met in the held-out runs
 
-31. **Flash-Lite's free tier allows 250,000 input tokens a minute, and the plugin doesn't pace tokens. Every Flash-Lite run so far ended on this limit.**
-    - Observed in the night run of 11 Dec: all five A runs and the switch test ended on HTTP 429, quotaId `GenerateContentInputTokensPerModelPerMinute-FreeTier`, `limit: 250000`, after 14–23 successful calls. Pi doesn't retry it (one `provider_error` per trace, no `auto_retry_start`), so the run ends there and the verifier scores whatever state the code is in. Harbor shows `exception_info` null, as for a wrong fix (#4).
-    - **A's rewards are capped by this limit**, and so are those of any Best run that stays on Flash-Lite long enough. Best's first task (hermes-webui, 12 Dec) also ended on it, after 17 calls (`runs/Best/20261212T075237Z__Best__nesquena__hermes-webui-330_interface/nesquena__hermes-webui-330_inter__699pi2s/agent/router/trace.jsonl` line 36).
-    - The pacer only spaces requests (12 a minute on Flash-Lite, `plugin/src/pacer.ts:18-22`). The token limit was recorded in `notes/model-facts.md:41` (250K TPM, from an AI Studio screenshot: **not independently verifiable**) but was not used.
-    - The held-out prompts grew to 43,084–64,998 tokens. The calls started in the 60 s before each 429 sent 217,633–426,144 prompt tokens, or 28,312–80,018 without the cached ones. **Inference:** cached tokens count toward the limit (or Pi's cached figures are wrong, #14). Google's counting window isn't in our sources.
-    - Decision (author, 12 Dec): Best runs under the same conditions as A and B (policy version 5, unchanged), and the cutoff is disclosed here and in RESULTS.md, rather than changing the plugin between configs.
-    - Not done: a token-aware pacer (wait until the last minute's prompt tokens plus the next prompt's estimate fit under the limit), or retrying the 429 after Google's "Please retry in N s".
-    - Evidence: `runs/A/<stamp>__A__<task>/<trial>/agent/router/trace.jsonl` (`provider_error` lines: hermes-webui 40, pyinfra 37, copier 41, fusesoc 24, ytmusicapi 32), `…/agent/pi.txt`; `evidence/smoke/20261211T200324Z__Best-switchtest-flash-lite__macbre__sql-metadata-553/macbre__sql-metadata-553__eFVarzZ/agent/router/trace.jsonl` line 46; `notes/LOG.md` (11 Dec 23:06–23:37); FAILURES.md.
+31. **9 of the 10 A and Best held-out runs ended on Google's 250,000 input-tokens-per-minute 429, which Pi doesn't retry. Pacing only used the requests-per-minute limit.**
+    - **Observed:** all 5 A runs (`hermes-webui` 19 calls, `pyinfra` 21, `copier` 23, `fusesoc` 14, `ytmusicapi` 14), 4 of 5 Best runs (`hermes-webui` 17, `copier` 22, `fusesoc` 16, `ytmusicapi` 18), and the night switch test (23 calls) ended on HTTP 429, quotaId `GenerateContentInputTokensPerModelPerMinute-FreeTier`, `limit: 250000`. Only Best `pyinfra` completed (after stepping down to Lightning at call 20). Pi does not retry Google's quota 429 (one `provider_error` per trace, no `auto_retry_start`), so the run ends there and the verifier scores whatever state the code is in. Harbor shows `exception_info` null, as for a wrong fix (#4).
+    - **Documented:** the pacer only spaces requests (12 a minute on Flash-Lite, `plugin/src/pacer.ts:18-22`). The 250K TPM limit was recorded in `notes/model-facts.md:41` (AI Studio screenshot, **not independently verifiable**) but was not used.
+    - **Inferred:** the held-out prompts grew to 43,084–64,998 tokens; calls started in the 60 s before each 429 sent 217,633–426,144 prompt tokens (28,312–80,018 without `cacheRead`), suggesting cached tokens count toward Google's TPM limit (or Pi's cached figures are wrong, #14). A's and Best's rewards are capped by this limit.
+    - Decision (author, 12 Dec): Best ran under the same conditions as A and B (policy version 5, unchanged at `best-heldout-v5`), and the cutoff is disclosed here and in `RESULTS.md`.
+    - Evidence: `RESULTS.md:30-34`, `:73-77`, `:103-107`, `:115-121`; `notes/LOG.md:453-463`, `:500`, `:506`, `:513`; `evidence/smoke/20261211T200324Z__Best-switchtest-flash-lite__macbre__sql-metadata-553/macbre__sql-metadata-553__eFVarzZ/agent/router/trace.jsonl:46`; `FAILURES.md`.
+
+32. **What a sub-task doesn't share with its parent (plugin 0.6.0, merged at `f0289d7`).**
+    - **Documented:** the parent's signals and floors count only the parent's own tool results (`plugin/src/signals.ts:112-115`); a turn whose only tool was `subtask` counts as no progress. Google's 250K input TPM is shared between parent and child (#31); RPM is paced per process (parent reserves before and after the child, `plugin/src/router.ts:752-757`, `:774-779`).
+    - **Documented (accounting):** Harbor reads tokens only from the parent's Pi session (`harbor/agents/installed/pi.py:670-691`; child runs `--no-session`). `eval/results.py` computes cost from Pi's parent session file only, so for a run that uses the `subtask` tool (the demo) the child's cost is missing from `RESULTS.md`, while `receipt.json` (`subtasks`, `cost_usd.subtasks`, `cost_usd.total_with_subtasks`, `plugin/src/receipt.ts:95-106`, `:176-193`) and `task_end` (`outcome.total_cost_usd`, `router.ts:502`) include it. Parent-only breakdowns (`receipt.json` `calls`, `model_mix`, `cache`, `pinned_a`, and `task_end.outcome.calls`) cover only parent calls; `subtask` trace lines hold child per-model usage. Child failed attempts are counted, not their tokens; without a child quota end line, requests fall back to 1 per message (`plugin/src/subtask.ts:386-416`). No per-sub-task timeout; tool result caps the child's answer at 16,000 characters (`subtask.ts:39`).
+    - Evidence: `notes/LOG.md:538-551`; `plugin/src/router.ts:502`, `:752-779`; `plugin/src/receipt.ts:95-106`, `:176-193`; `plugin/src/subtask.ts:39`, `:386-416`.
+
+33. **`/route off` cannot return to the starting model once `gemini_signature_lock` applies (plugin 0.6.0).**
+    - **Documented / observed (unit test):** if Best stepped down from Flash-Lite and Lightning then made tool calls, `/route off` still turns routing off for the rest of the session, but refuses the switch back to Flash-Lite (`set_model: "refused_by_lock"`): Pi stays on its current model instead of provoking an expected HTTP 400 (#27). Both the UI/stderr notice and the `route_off` trace line say why (signature lock, expected HTTP 400).
+    - Evidence: `plugin/src/router.ts:616-634`; `plugin/test/subtask.test.ts:338`; `notes/LOG.md:543`.
+
+34. **`eval/results.py` excludes token usage on failed 503 messages, while Harbor includes it.**
+    - **Observed:** on the two held-out runs that had Google HTTP 503 errors before completing/hitting 429, Harbor's `result.json` token totals exceed Pi's successful-call session totals in `RESULTS.md`: Best `fusesoc` +10,424 input tokens (359,877 vs 349,453; output 14,451 vs 13,872) and Best `pyinfra` +77,375 input tokens (1,368,793 vs 1,291,418; output 47,740 vs 43,972).
+    - **Documented:** `RESULTS.md` counts tokens on successful assistant calls only (`RESULTS.md:11`).
+    - **Inferred / unproven:** which figure the provider bills on failed 503 attempts is unproven.
+    - Evidence: `RESULTS.md:11`, `:118`, `:120`; `notes/LOG.md:497`, `:500`.
