@@ -173,13 +173,13 @@ Each gap names its evidence. Line numbers refer to the working tree on 11 Dec 20
 25. **The switch-test smoke cannot switch on schedule when it starts on Flash-Lite.** `plugin/engines.switchtest.yaml` makes the rules engine advise a step down after call 2 and a step up after call 4; the policy is unchanged.
     - From Flash-Lite (tier 2), the step down after call 2 is refused by `step_down_blocked`: it needs 3 progress turns in a row and only 2 turns exist (`plugin/src/decide.ts:166-183`, `:180`; policy `step_down.progress_turns_in_a_row: 3`). The step up after call 4 is already at the top tier.
     - If the normal rules step down after call 3, the scheduled step up is refused by `no_switch_cooldown` (1 turn < `min_turns_between_switches` 2; `decide.ts:261`).
-    - Starting on Lightning (`scripts/run-config.sh … --switch-test --start lightning`), the step up after call 4 is applied. Shown with the fake Pi against the real policy: `plugin/test/switchtest.test.ts:117-135`. TO VERIFY IN A REAL RUN.
+    - Starting on Lightning (`scripts/run-config.sh … --switch-test --start lightning`), the step up after call 4 is applied. Shown with the fake Pi against the real policy: `plugin/test/switchtest.test.ts:117-135`. Observed in the 21:51 smoke run: the step up was applied at call 3 (`set_model` ok), and the next call failed with Google's HTTP 400 (missing thought signature); see #26.
 
 ## Observed in real runs
 
 26. **History carry-over across providers: Lightning→Flash-Lite fails (HTTP 400); Flash-Lite→Lightning observed working (Best `pyinfra`: 26 calls after the switch, the session kept working).**
     - In the first Harbor run with the plugin (11 Dec 21:51, Best switch test starting on Lightning), the switch to Flash-Lite was applied (`set_model: "ok"`, `call_index` 3). The call on Flash-Lite then failed (HTTP 400 provider error), and Pi stopped.
-    - So nothing yet shows a switched-to model answering, or what a switch costs in cache and latency.
+    - So that run shows no answer from the switched-to model; Best `pyinfra` on 12 Dec later does (26 Lightning calls, `trace.filled.jsonl:39,81,83`).
     - Cause (confirmed by the other session from Pi's source, 11 Dec): Gemini refused the history Lightning had written (#27). No transient error or missing key was involved.
       - Pi 1.8.0 sends another model's tool calls as plain `functionCall` parts with no thought signature (`pi-ai/dist/api/google-shared.js:159-162`, `:271-281`).
       - `pi-ai/dist/api/transform-messages.js:85-119` drops other models' signatures. Pi has no placeholder or setting for this.
