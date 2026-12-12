@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # One configuration on one task, on a Daytona sandbox, with Pi 1.8.0 and the routing plugin.
 #
-# Usage: scripts/run-config.sh <A|B|Best> <task_id> [--switch-test [--start flash-lite|lightning]]
+# Usage: scripts/run-config.sh <A|B|Best> <task_id> [--switch-test [--start flash-lite|lightning] | --subtask-demo]
 #   A    : Gemini 3.5 Flash-Lite pinned        (plugin loaded, ROUTER_OFF=1: pacing and usage records only)
 #   B    : Nemotron 3.5 Lightning :free pinned  (plugin loaded, ROUTER_OFF=1)
 #   Best : starts on Flash-Lite, routing on, engine $ROUTER_ENGINE (default rules)
@@ -11,6 +11,9 @@
 #     ends the session after 2 calls on Lightning); the policy is unchanged. Output goes to
 #     runs/smoke-switchtest/, not runs/Best/ (eval/results.py reads runs/Best).
 #   --start lightning (with --switch-test only): start on Lightning instead of Flash-Lite.
+#   --subtask-demo (Best only, smoke runs): ROUTER_SUBTASK_DEMO=1, so the plugin adds one message at the
+#     start asking the model to call the subtask tool once; the policy and engine are unchanged. Output goes
+#     to runs/smoke-subtask/ (not read by eval/results.py).
 #
 # Needs in the environment (checked for presence only, never printed or written):
 #   DAYTONA_API_KEY; GEMINI_API_KEY for A and Best; OPENROUTER_API_KEY for B and Best.
@@ -47,17 +50,19 @@ QUOTA_GROUP="openrouter_free"   # policy/policy.yaml: daily_quota.group of the O
 QUOTA_REMAINING=""              # set by check_openrouter_quota when OpenRouter reports a count
 EXIT_NOT_STARTED=75   # quota too low or unreadable; nothing was started
 
-usage() { sed -n '4,13p' "$0" >&2; exit 2; }
+usage() { sed -n '4,16p' "$0" >&2; exit 2; }
 [ $# -ge 2 ] || usage
 CONFIG="$1"
 TASK_ID="$2"
 shift 2
 SWITCH_TEST=0
+SUBTASK_DEMO=0
 START="flash-lite"
 START_GIVEN=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --switch-test) SWITCH_TEST=1 ;;
+    --subtask-demo) SUBTASK_DEMO=1 ;;
     --start) [ $# -ge 2 ] || usage; START="$2"; START_GIVEN=1; shift ;;
     *) usage ;;
   esac
@@ -75,6 +80,10 @@ case "$ENGINE" in rules|score) ;; *) echo "error: ROUTER_ENGINE must be rules or
 if [ "$SWITCH_TEST" = 1 ]; then
   [ "$CONFIG" = Best ] || { echo "error: --switch-test is for Best only" >&2; exit 2; }
   [ "$ENGINE" = rules ] || { echo "error: --switch-test needs ROUTER_ENGINE=rules" >&2; exit 2; }
+fi
+if [ "$SUBTASK_DEMO" = 1 ]; then
+  [ "$CONFIG" = Best ] || { echo "error: --subtask-demo is for Best only (A and B run with routing off: no subtask tool)" >&2; exit 2; }
+  [ "$SWITCH_TEST" = 0 ] || { echo "error: --subtask-demo and --switch-test don't go together (no subtask tool in a switch test)" >&2; exit 2; }
 fi
 if [ "$START_GIVEN" = 1 ]; then
   [ "$SWITCH_TEST" = 1 ] || { echo "error: --start is for --switch-test runs only (Best starts on Flash-Lite)" >&2; exit 2; }
@@ -171,6 +180,9 @@ STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 if [ "$SWITCH_TEST" = 1 ]; then
   JOBS_DIR="runs/smoke-switchtest"
   JOB="${STAMP}__${CONFIG}-switchtest-${START}__${SHORT}"
+elif [ "$SUBTASK_DEMO" = 1 ]; then
+  JOBS_DIR="runs/smoke-subtask"
+  JOB="${STAMP}__${CONFIG}-subtask-demo__${SHORT}"
 else
   JOBS_DIR="runs/$CONFIG"
   JOB="${STAMP}__${CONFIG}__${SHORT}"
@@ -192,6 +204,9 @@ AE=(
 if [ "$SWITCH_TEST" = 1 ]; then
   AE+=(--ae "ROUTER_ENGINE_CONFIG=$REMOTE_SWITCHTEST")
 fi
+if [ "$SUBTASK_DEMO" = 1 ]; then
+  AE+=(--ae "ROUTER_SUBTASK_DEMO=1")
+fi
 # Numbers only. Harbor keeps --ae values literal (harbor/cli/utils.py:210-232) and Daytona shell-quotes
 # them (environments/daytona/environment.py:2102).
 QUOTA_JSON="not passed (the plugin treats it as 0: no step down into Lightning)"
@@ -203,7 +218,7 @@ for key in "${KEYS[@]}"; do
   AE+=(--ae "${key}=\${${key}}")   # literal ${KEY}: Harbor expands it, the shell does not
 done
 
-echo "config $CONFIG | task $TASK_ID | model $MODEL | ROUTER_OFF=$OFF | engine $ENGINE | switch test $SWITCH_TEST | pi $PI_VERSION | daytona, storage ${STORAGE_CAP_MB} MB"
+echo "config $CONFIG | task $TASK_ID | model $MODEL | ROUTER_OFF=$OFF | engine $ENGINE | switch test $SWITCH_TEST | subtask demo $SUBTASK_DEMO | pi $PI_VERSION | daytona, storage ${STORAGE_CAP_MB} MB"
 echo "ROUTER_QUOTA_REMAINING: $QUOTA_JSON"
 
 echo "job: $JOBS_DIR/$JOB"
@@ -291,6 +306,15 @@ for q in (r for r in records if r.get("type") == "quota"):
     print(f"{'quota ' + str(q.get('phase')) + ':':<16}{q.get('source')} | {groups} | guard below {q.get('min_remaining')}")
     for problem in q.get("problems") or []:
         print(f"                  problem: {problem}")
+for s in (r for r in records if r.get("type") == "subtask"):
+    d, c, u = s.get("decision") or {}, s.get("child") or {}, s.get("usage") or {}
+    print(f"subtask:        {s.get('subtask_index')} (level {s.get('level')}, after call {s.get('parent_call_index')}, demo {s.get('demo')})"
+          f" | rule {d.get('rule')} | {(d.get('from') or {}).get('model')} -> {(d.get('chosen') or {}).get('model')}"
+          f" | scope {d.get('scope')} | child {c.get('status')}, {u.get('calls')} call(s), ${u.get('cost_usd', 0):.4f} at policy prices")
+    print(f"                  child trace: {c.get('trace_dir')}" + (f" | error: {c.get('error')}" if c.get("error") else ""))
+for o in (r for r in records if r.get("type") == "route_off"):
+    print(f"route off:      before call {o.get('call_index')} | {o.get('from_model')} -> {o.get('to_model')} | set_model {o.get('set_model')}"
+          + (f" | warning: {o.get('warning')}" if o.get("warning") else ""))
 for r in (r for r in records if r.get("type") in ("switch_test_end", "floor_unmet_abort")):
     detail = {k: v for k, v in r.items() if k not in ("type", "schema_version", "timestamp", "task_id")}
     print(f"session ended:  {r['type']} {json.dumps(detail)}")

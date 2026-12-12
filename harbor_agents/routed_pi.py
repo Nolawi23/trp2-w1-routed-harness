@@ -46,7 +46,12 @@ What it adds to harbor.agents.installed.pi.Pi (pi.py:123; Pi overrides neither h
 The other ROUTER_* variables also come from `--ae` (one run = one configuration): ROUTER_POLICY,
 ROUTER_ENGINE, ROUTER_TRACE_DIR (/logs/agent/router: Harbor downloads /logs/agent into the trial's
 agent/ folder, models/trial/paths.py:40, trial/trial.py:818-824), ROUTER_OFF, and for smoke runs
-only ROUTER_ENGINE_CONFIG (plugin/engines.switchtest.yaml, uploaded with the plugin).
+only ROUTER_ENGINE_CONFIG (plugin/engines.switchtest.yaml, uploaded with the plugin) and
+ROUTER_SUBTASK_DEMO (scripts/run-config.sh --subtask-demo).
+
+Sub-tasks (plugin 0.6.0, routing on only): the plugin's subtask tool starts a child Pi in the same sandbox,
+with the uploaded plugin loaded again (--extension EXTENSION) and ROUTER_TRACE_DIR=<trace dir>/subtasks/<n>,
+so a child's trace is downloaded with the trial's agent/ folder like the parent's. Nothing here changes.
 """
 
 from __future__ import annotations

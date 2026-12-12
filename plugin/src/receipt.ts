@@ -10,10 +10,10 @@
  * policy's highest-tier model. A real pinned run would make different calls (count, sizes, cache hits).
  */
 import { findModel, maxTier, modelKey, modelsInTier, type Policy, type PolicyModel } from "./policy.ts";
-import type { DecisionRecord } from "./trace.ts";
+import type { DecisionRecord, RouteOffRecord, SubtaskRecord } from "./trace.ts";
 
 export const RECEIPT_SCHEMA_VERSION = 1;
-/** How many of the latest decisions route.txt shows. */
+/** How many of the latest entries route.txt (and /route) shows. */
 export const ROUTE_LINES = 10;
 
 export interface TokenUsage {
@@ -92,12 +92,17 @@ export interface Receipt {
 	calls: number;
 	failed_attempts: number;
 	switches: number;
+	subtasks: number;
 	model_mix: ModelMixEntry[];
 	cost_usd: {
 		at_policy_prices: number;
 		/** Calls on a model the policy does not list are left out of at_policy_prices. */
 		unpriced_calls: number;
 		reported_by_pi: number;
+		/** Sub-tasks' spend (at policy prices; Pi's figure for unpriced models), same basis as the cost ceiling. */
+		subtasks: number;
+		/** Parent spend plus sub-tasks' spend, matching task_end.outcome.total_cost_usd and the cost ceiling. */
+		total_with_subtasks: number;
 	};
 	cache: {
 		cache_read_tokens: number;
@@ -120,6 +125,8 @@ export interface ReceiptMeta {
 	engine: string;
 	routing: "on" | "off";
 	switches: number;
+	subtasks?: number;
+	subtask_cost_usd?: number;
 }
 
 export function buildReceipt(policy: Policy, ledger: Ledger, meta: ReceiptMeta): Receipt {
@@ -164,6 +171,8 @@ export function buildReceipt(policy: Policy, ledger: Ledger, meta: ReceiptMeta):
 	const mix = [...byModel.values()]
 		.map((entry) => ({ ...entry, share: total === 0 ? 0 : entry.calls / total }))
 		.sort((a, b) => b.calls - a.calls || a.model.localeCompare(b.model));
+	const subtaskCount = meta.subtasks ?? 0;
+	const subtaskCost = meta.subtask_cost_usd ?? 0;
 	return {
 		schema_version: RECEIPT_SCHEMA_VERSION,
 		task_id: meta.task_id,
@@ -173,8 +182,15 @@ export function buildReceipt(policy: Policy, ledger: Ledger, meta: ReceiptMeta):
 		calls: total,
 		failed_attempts: ledger.failedAttempts,
 		switches: meta.switches,
+		subtasks: subtaskCount,
 		model_mix: mix,
-		cost_usd: { at_policy_prices: atPolicy, unpriced_calls: unpriced, reported_by_pi: reported },
+		cost_usd: {
+			at_policy_prices: atPolicy,
+			unpriced_calls: unpriced,
+			reported_by_pi: reported,
+			subtasks: subtaskCost,
+			total_with_subtasks: ledger.spentUsd() + subtaskCost,
+		},
 		cache: { cache_read_tokens: cacheRead, prompt_tokens: prompt, hit_rate: prompt === 0 ? null : cacheRead / prompt },
 		pinned_a: {
 			label: "estimate",
@@ -207,6 +223,12 @@ export function receiptText(receipt: Receipt): string {
 		`Pinned to ${receipt.pinned_a.model} (estimate): ${usd(receipt.pinned_a.cost_usd)}, ${receipt.pinned_a.difference_usd >= 0 ? "routing saved" : "routing cost"} ${usd(Math.abs(receipt.pinned_a.difference_usd))}`,
 		`  method: ${receipt.pinned_a.method}`,
 	];
+	if (receipt.subtasks > 0) {
+		lines.push(
+			`Sub-tasks: ${receipt.subtasks}, ${usd(receipt.cost_usd.subtasks)} at policy prices, not in the figures above; ` +
+				`total with sub-tasks ${usd(receipt.cost_usd.total_with_subtasks)} (subtask lines in trace.jsonl)`,
+		);
+	}
 	return `${lines.join("\n")}\n`;
 }
 
@@ -229,10 +251,52 @@ export function describeDecision(record: DecisionRecord): string {
 	);
 }
 
-export function routeText(taskId: string, routing: "on" | "off", decisions: readonly DecisionRecord[]): string {
+/** One sub-task in plain words: the decision that chose the child's model, and what the child did. */
+export function describeSubtask(record: SubtaskRecord): string {
+	const d = record.decision;
+	const after = record.parent_call_index === null ? "before the first call" : `after call ${record.parent_call_index}`;
+	const move = d.switched
+		? `child on ${d.chosen.model} (tier ${d.chosen.tier}), not the parent's ${d.from.model} (tier ${d.from.tier})`
+		: `child on ${d.chosen.model} (tier ${d.chosen.tier}), the parent's model`;
+	const why = d.rules_fired.length > 0 ? d.rules_fired.map((r) => `${r.rule}: ${r.detail}`).join("; ") : "no rule fired";
+	const child = record.child;
+	const outcome =
+		child.status === "not_started"
+			? `Not started: ${child.error ?? "unknown"}`
+			: `Child ${child.status}: ${record.usage.calls} call(s), ${usd(record.usage.cost_usd)} at policy prices` +
+				(child.error ? ` (${child.error})` : "");
+	return (
+		`sub-task ${record.subtask_index} ${after}: ${move}. Settled by ${d.rule}. ${why}. ` +
+		`engine ${d.engine.name} advised tier ${d.engine.output.tier} (confidence ${d.engine.output.confidence.toFixed(2)}). ` +
+		`Cache scope ${d.scope} (cold). Floor tier ${d.floor.tier}. ${outcome}.`
+	);
+}
+
+/** The /route off command in plain words. */
+export function describeRouteOff(record: RouteOffRecord): string {
+	const model =
+		record.set_model === "not_needed"
+			? `stays on ${record.to_model ?? "its model"} (the starting model)`
+			: record.set_model === "ok"
+				? `back from ${record.from_model} to the starting model ${record.to_model}`
+				: record.set_model === "refused_by_lock"
+					? `stays on ${record.from_model}, not the starting model ${record.to_model} (switch refused by gemini_signature_lock)`
+					: `setModel ${record.set_model}: stays on ${record.from_model}, not the starting model ${record.to_model}`;
+	return `/route off before call ${record.call_index}: routing is off for the rest of the session; Pi ${model}.${record.warning ? ` Warning: ${record.warning}.` : ""}`;
+}
+
+export type RouteEntry = DecisionRecord | SubtaskRecord | RouteOffRecord;
+
+const describeEntry = (entry: RouteEntry): string =>
+	entry.type === "decision" ? describeDecision(entry) : entry.type === "subtask" ? describeSubtask(entry) : describeRouteOff(entry);
+
+export function routeText(taskId: string, routing: "on" | "off", entries: readonly RouteEntry[]): string {
 	if (routing === "off") return `Task ${taskId}: routing is off (ROUTER_OFF=1); the model was never changed.\n`;
-	if (decisions.length === 0) return `Task ${taskId}: no routing decisions yet.\n`;
-	const latest = decisions.slice(-ROUTE_LINES);
-	const header = `Task ${taskId}: latest ${latest.length} of ${decisions.length} decision(s), oldest first`;
-	return `${[header, ...latest.map(describeDecision)].join("\n")}\n`;
+	if (entries.length === 0) return `Task ${taskId}: no routing decisions yet.\n`;
+	const latest = entries.slice(-ROUTE_LINES);
+	const onlyDecisions = entries.every((e) => e.type === "decision");
+	const header = onlyDecisions
+		? `Task ${taskId}: latest ${latest.length} of ${entries.length} decision(s), oldest first`
+		: `Task ${taskId}: latest ${latest.length} of ${entries.length} entries (call decisions, sub-tasks, /route off), oldest first`;
+	return `${[header, ...latest.map(describeEntry)].join("\n")}\n`;
 }

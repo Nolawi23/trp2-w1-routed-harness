@@ -15,6 +15,22 @@
  *                         {"openrouter_free":37} (scripts/run-config.sh). Missing or unreadable: every
  *                         group starts at 0, so quota_guard refuses every step down into it (fail closed);
  *                         the quota line records why, and with routing on stderr says so (quota.ts)
+ *   ROUTER_SUBTASK_INDEX  set by the parent in a sub-task's child only (subtask.ts): no subtask tool, no /route
+ *   ROUTER_SUBTASK_DEMO   optional, smoke runs only: "1" adds one message at the start asking the model to use
+ *                         the subtask tool once (before_agent_start; the subtask line records demo: true)
+ *
+ * Only when routing is on, and not in a sub-task's child, the router also registers:
+ *   /route        shows the text route.txt will hold (the latest decisions, sub-tasks and /route off), with
+ *                 ctx.ui.notify, or on stderr when Pi has no UI (print mode)
+ *   /route off    routing off for the rest of the session: no more decisions (pacing and usage records go on,
+ *                 as with ROUTER_OFF=1) and Pi back on the model the session started on; one route_off line.
+ *                 If that model requires thought signatures and the session holds other models' tool calls,
+ *                 the switch is refused (gemini_signature_lock): routing still turns off, Pi stays on its
+ *                 current model, and the line and notice say why (expected HTTP 400).
+ *   subtask tool  (not in switch-test sessions) a fresh-context child Pi from a written spec; its model is
+ *                 chosen by decide() in a new, cold cache scope with no tool calls yet, so
+ *                 gemini_signature_lock cannot refuse a step up there; one subtask line (level "subtask")
+ *                 with the decision and the child's usage (subtask.ts)
  *
  * plugin_loaded also records Pi's retry settings as Pi will read them: <agent dir>/settings.json, where
  * the agent dir is PI_CODING_AGENT_DIR or ~/.pi/agent (dist/config.js:492, 517-530;
@@ -45,35 +61,57 @@
  *   session_compact          reset the session's cache scope; compaction line
  *   session_shutdown         quota line (phase end), task_end line; receipt.json, receipt.txt, route.txt
  */
+import { spawn as nodeSpawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { decide } from "./decide.ts";
-import { globMatches } from "./glob.ts";
+import { globMatches, repoRelative } from "./glob.ts";
 import { loadEnginesConfigFile } from "./engines/config.ts";
 import { createEngine, ENGINES, type EnginesConfig } from "./engines/index.ts";
 import type { Engine } from "./engines/types.ts";
 import { CacheTracker, promptTokens } from "./estimator.ts";
 import { LatencyLog } from "./latency.ts";
 import { Pacer } from "./pacer.ts";
-import type { AssistantMessageLike, MessageLike, PiApiLike, PiContextLike, PiEventName, PiEvents } from "./pi-types.ts";
+import type { AssistantMessageLike, MessageLike, PiApiLike, PiContextLike, PiEventName, PiEvents, ToolResultOut } from "./pi-types.ts";
 import { findModel, loadPolicyFile, type ModelRef, modelKey, type Policy, type YamlParser } from "./policy.ts";
 import { parseQuotaRemaining, QUOTA_ENV, QuotaLedger } from "./quota.ts";
-import { buildReceipt, Ledger, receiptText, routeText } from "./receipt.ts";
+import { buildReceipt, describeRouteOff, Ledger, receiptText, type RouteEntry, routeText } from "./receipt.ts";
 import { promptChars, SignalTracker } from "./signals.ts";
+import {
+	capOutput,
+	childArgs,
+	childEnv,
+	childQuota,
+	DEMO_MESSAGE,
+	parseSpec,
+	piInvocation,
+	runChild,
+	type SpawnLike,
+	SUBTASK_DEMO_ENV,
+	SUBTASK_DESCRIPTION,
+	SUBTASK_DIR,
+	SUBTASK_INDEX_ENV,
+	SUBTASK_PARAMETERS,
+	SUBTASK_SNIPPET,
+	SUBTASK_TOOL,
+	subtaskPrompt,
+	summarizeUsage,
+} from "./subtask.ts";
 import {
 	type Applied,
 	appendLoadError,
-	type DecisionRecord,
 	NEXT_PROMPT_METHOD,
 	type NextPromptEstimate,
 	type PiRetrySettings,
 	reportedUsageRecord,
+	type RouteOffRecord,
+	type SubtaskRecord,
 	type TaskOutcome,
 	TraceWriter,
 } from "./trace.ts";
 
-export const PLUGIN_VERSION = "0.5.0";
+export const PLUGIN_VERSION = "0.6.0";
 export const TRACE_FILE = "trace.jsonl";
 export const RECEIPT_JSON = "receipt.json";
 export const RECEIPT_TXT = "receipt.txt";
@@ -92,13 +130,19 @@ export interface RouterDeps {
 	sleep?: (ms: number) => Promise<void>;
 	/** Pi's working directory (process.cwd() by default: the extension runs in Pi's process). */
 	cwd?: () => string;
+	/** The plugin's entry file, loaded in a sub-task's child with --extension. Without it, no subtask tool. */
+	extensionFile?: string;
+	/** Start a child process (node:child_process spawn by default; tests pass a fake). */
+	spawn?: SpawnLike;
+	/** How to start Pi for a child (subtask.ts piInvocation by default). */
+	piInvocation?: (args: string[]) => { command: string; args: string[] };
 }
 
 export interface Router {
 	readonly writer: TraceWriter;
 	readonly traceDir: string;
 	readonly routing: "on" | "off";
-	/** The latest decisions in plain words (route.txt; /route will show the same). */
+	/** The latest decisions, sub-tasks and /route off in plain words (route.txt; /route shows the same). */
 	routeText(): string;
 }
 
@@ -277,7 +321,16 @@ export function startRouter(pi: PiApiLike, deps: RouterDeps): Router {
 	const ledger = new Ledger(policy);
 	const pacer = new Pacer();
 	const unpaced = new Set<string>();
-	const decisions: DecisionRecord[] = [];
+	/** Decisions, sub-tasks and /route off, in order: route.txt and /route. */
+	const routeLog: RouteEntry[] = [];
+	/** Routing is off: ROUTER_OFF=1 from the start, or /route off later. */
+	let off = settings.off;
+	/** The model the session started on (first turn_start), for /route off. */
+	let startModel: ModelRef | null = null;
+	let subtasks = 0;
+	/** Children's spend at policy prices (Pi's figure for models outside the policy), part of the task's spend. */
+	let subtaskSpentUsd = 0;
+	const spentUsd = (): number => ledger.spentUsd() + subtaskSpentUsd;
 	let signals: SignalTracker | undefined;
 	const signalsFor = (ctx: PiContextLike) => (signals ??= new SignalTracker(ctx.cwd));
 
@@ -310,7 +363,7 @@ export function startRouter(pi: PiApiLike, deps: RouterDeps): Router {
 
 	/** Decide the model for call `callIndex` and apply it with pi.setModel. Once per call. */
 	async function decideNext(ctx: PiContextLike): Promise<void> {
-		if (settings.off || writer.hasPending(callIndex)) return;
+		if (off || writer.hasPending(callIndex)) return;
 		const current = ctx.model;
 		if (!current) throw new Error("Pi has no current model to route from");
 		const estimate = nextPrompt();
@@ -320,7 +373,7 @@ export function startRouter(pi: PiApiLike, deps: RouterDeps): Router {
 			signals: signalsFor(ctx).snapshot(estimate.tokens),
 			current: { provider: current.provider, id: current.id },
 			paths_touched: signalsFor(ctx).pathsTouched,
-			spent_usd: ledger.spentUsd(),
+			spent_usd: spentUsd(),
 			turns_since_last_switch: turnsSinceSwitch,
 			recent_latencies_ms: latency.recent(modelKey(current)),
 			expected_output_tokens: lastOutput,
@@ -336,7 +389,7 @@ export function startRouter(pi: PiApiLike, deps: RouterDeps): Router {
 			// the decision and why, and end the session before the call, so no work runs below the floor.
 			const lock = decision.rules_fired.find((f) => f.rule === "gemini_signature_lock");
 			const paths = signalsFor(ctx).pathsTouched.filter((p) => decision.floor.globs.some((g) => globMatches(g, p)));
-			decisions.push(writer.decision(callIndex, decision, { next_prompt: estimate, applied }));
+			routeLog.push(writer.decision(callIndex, decision, { next_prompt: estimate, applied }));
 			writer.floorUnmetAbort({
 				call_index: callIndex,
 				model: modelKey(current),
@@ -366,7 +419,7 @@ export function startRouter(pi: PiApiLike, deps: RouterDeps): Router {
 			switches++;
 			turnsSinceSwitch = 0; // counts the turns that end on the new model (turn_end below)
 		}
-		decisions.push(writer.decision(callIndex, decision, { next_prompt: estimate, applied }));
+		routeLog.push(writer.decision(callIndex, decision, { next_prompt: estimate, applied }));
 	}
 
 	/** Wait for the current model's next request slot; one pace line per wait. */
@@ -446,11 +499,18 @@ export function startRouter(pi: PiApiLike, deps: RouterDeps): Router {
 		writeQuota("end");
 		const status: TaskOutcome["pi_status"] =
 			lastStop === "error" ? "error" : lastStop === "aborted" || endedByPlugin ? "aborted" : "completed";
-		writer.endTask({ pi_status: status, calls: ledger.calls.length, total_cost_usd: ledger.spentUsd() });
-		const receipt = buildReceipt(policy, ledger, { task_id: taskId, engine: settings.engineName, routing, switches });
+		writer.endTask({ pi_status: status, calls: ledger.calls.length, total_cost_usd: spentUsd() });
+		const receipt = buildReceipt(policy, ledger, {
+			task_id: taskId,
+			engine: settings.engineName,
+			routing,
+			switches,
+			subtasks,
+			subtask_cost_usd: subtaskSpentUsd,
+		});
 		writeFileSync(join(traceDir, RECEIPT_JSON), `${JSON.stringify(receipt, null, 2)}\n`);
 		writeFileSync(join(traceDir, RECEIPT_TXT), receiptText(receipt));
-		writeFileSync(join(traceDir, ROUTE_TXT), routeText(taskId, routing, decisions));
+		writeFileSync(join(traceDir, ROUTE_TXT), routeText(taskId, routing, routeLog));
 	}
 
 	/** Register a handler that never returns a value to Pi, and records its own failure before re-throwing. */
@@ -473,6 +533,7 @@ export function startRouter(pi: PiApiLike, deps: RouterDeps): Router {
 	}
 
 	on("turn_start", async (_event, ctx) => {
+		if (!startModel && ctx.model) startModel = { provider: ctx.model.provider, id: ctx.model.id };
 		startAttempt(); // fallback; before_provider_request moves it closer to the request
 		await decideNext(ctx);
 	});
@@ -518,10 +579,235 @@ export function startRouter(pi: PiApiLike, deps: RouterDeps): Router {
 		finish();
 	});
 
+	const isChild = (deps.env[SUBTASK_INDEX_ENV]?.trim() ?? "") !== "";
+	if (!settings.off && !isChild) {
+		registerRouteCommand();
+		if (!settings.switchTest && deps.extensionFile) registerSubtaskTool(deps.extensionFile);
+	}
+
+	/** Show text to the user: Pi's notice in the TUI, stderr when there is no UI. */
+	function show(ctx: PiContextLike, text: string, level: "info" | "warning" | "error" = "info"): void {
+		if (ctx.hasUI && ctx.ui) ctx.ui.notify(text.trimEnd(), level);
+		else stderr(text.trimEnd());
+	}
+
+	function registerRouteCommand(): void {
+		pi.registerCommand("route", {
+			description: 'Show the router\'s latest decisions (route.txt); "/route off" turns routing off for the rest of the session',
+			handler: async (args, ctx) => {
+				const arg = args.trim();
+				if (arg === "") show(ctx, routeText(taskId, routing, routeLog));
+				else if (arg === "off") await routeOff(ctx);
+				else show(ctx, `/route: unknown argument "${arg}". Use /route or /route off.`, "warning");
+			},
+		});
+	}
+
+	/** /route off: no more decisions; Pi back on the model the session started on unless signature lock forbids it. */
+	async function routeOff(ctx: PiContextLike): Promise<void> {
+		if (off) {
+			show(ctx, "Routing is already off for this session.");
+			return;
+		}
+		off = true;
+		const from = ctx.model ? modelKey(ctx.model) : null;
+		const target = startModel ?? (ctx.model ? { provider: ctx.model.provider, id: ctx.model.id } : null);
+		const to = target ? modelKey(target) : null;
+		const others = to ? toolCallModels.filter((m) => m !== to) : [];
+		const locked = Boolean(target && findModel(policy, target)?.requires_thought_signatures && others.length > 0);
+		let setModel: RouteOffRecord["set_model"] = "not_needed";
+		let warning: string | null = null;
+		if (target && to !== from) {
+			if (locked) {
+				setModel = "refused_by_lock";
+				warning =
+					`switch back to ${to} refused by gemini_signature_lock: ${to} requires thought signatures and the session holds tool calls from ${others.join(", ")}, ` +
+					"which Pi 1.8.0 sends without one (switching would make the next call fail with HTTP 400)";
+			} else {
+				const found = ctx.modelRegistry.find(target.provider, target.id);
+				setModel = !found ? "not_found" : (await pi.setModel(found)) ? "ok" : "refused";
+			}
+		}
+		const onTarget = setModel === "ok" || setModel === "not_needed";
+		const record = writer.routeOff({ call_index: callIndex, from_model: from, to_model: to, set_model: setModel, warning });
+		routeLog.push(record);
+		show(ctx, `Routing is off for the rest of this session. ${describeRouteOff(record)}`, warning || !onTarget ? "warning" : "info");
+	}
+
+	function registerSubtaskTool(extensionFile: string): void {
+		pi.registerTool({
+			name: SUBTASK_TOOL,
+			label: "Sub-task",
+			description: SUBTASK_DESCRIPTION,
+			promptSnippet: SUBTASK_SNIPPET,
+			parameters: SUBTASK_PARAMETERS,
+			executionMode: "sequential",
+			execute: async (_toolCallId, params, signal, _onUpdate, ctx) => runSubtask(extensionFile, params, signal, ctx),
+		});
+		if (deps.env[SUBTASK_DEMO_ENV]?.trim() === "1") {
+			let sent = false;
+			pi.on("before_agent_start", async () => {
+				if (sent) return undefined;
+				sent = true;
+				stderr(`router: ${SUBTASK_DEMO_ENV}=1: asking the model to use the ${SUBTASK_TOOL} tool once`);
+				return { message: { customType: "router-subtask-demo", content: DEMO_MESSAGE, display: true } };
+			});
+		}
+	}
+
+	const toolText = (text: string, isError = false, details: unknown = null): ToolResultOut => ({
+		content: [{ type: "text", text }],
+		details,
+		...(isError ? { isError: true } : {}),
+	});
+
+	/** The subtask tool: decide the child's model in a cold scope, run the child, record it in the parent trace. */
+	async function runSubtask(extensionFile: string, params: unknown, signal: AbortSignal | undefined, ctx: PiContextLike): Promise<ToolResultOut> {
+		if (off) return toolText("Routing is off for this session (/route off), so the subtask tool is not available. Continue here.", true);
+		const current = ctx.model;
+		if (!current || !findModel(policy, current)) {
+			const which = current ? `"${modelKey(current)}" is not in the policy` : "is unknown";
+			return toolText(`The router can't start a sub-task: the session's model ${which}.`, true);
+		}
+		const spec = parseSpec(params);
+		const index = ++subtasks;
+		const scope = `subtask-${index}`;
+		cache.startSubtask(SESSION_SCOPE, scope);
+		const prompt = subtaskPrompt(spec);
+		const systemChars = ctx.getSystemPrompt?.().length ?? 0;
+		const paths = [...new Set([...signalsFor(ctx).pathsTouched, ...spec.relevant_files.map((f) => repoRelative(f, ctx.cwd))])];
+		const decision = decide({
+			policy,
+			engine,
+			// The parent's run signals say why the task may need a stronger model; the child's prompt is new.
+			signals: signalsFor(ctx).snapshot(Math.ceil((systemChars + prompt.length) / 4)),
+			current: { provider: current.provider, id: current.id },
+			paths_touched: paths,
+			spent_usd: spentUsd(),
+			turns_since_last_switch: Number.MAX_SAFE_INTEGER, // a new session has no switch to cool down from
+			recent_latencies_ms: latency.recent(modelKey(current)),
+			expected_output_tokens: lastOutput,
+			cache,
+			scope,
+			now_ms: now(),
+			tool_call_models: [], // fresh context: no tool calls yet, so no thought-signature lock
+			quota_remaining: quota.remaining(),
+		});
+		const childDir = join(traceDir, SUBTASK_DIR, String(index));
+		const base = {
+			level: "subtask" as const,
+			subtask_index: index,
+			parent_call_index: callIndex > 0 ? callIndex - 1 : null,
+			demo: deps.env[SUBTASK_DEMO_ENV]?.trim() === "1",
+			spec,
+			prompt_chars: prompt.length,
+			decision: {
+				engine: decision.engine,
+				rule: decision.rule,
+				rules_fired: decision.rules_fired,
+				from: decision.from,
+				chosen: decision.to,
+				switched: decision.switched,
+				floor: decision.floor,
+				ceiling: decision.ceiling,
+				latency_rule: decision.latency,
+				estimate: decision.estimate,
+				scope,
+				paths,
+			},
+		};
+		const record = (child: SubtaskRecord["child"], usage: SubtaskRecord["usage"], quotaUsed: SubtaskRecord["quota"]): void => {
+			routeLog.push(writer.subtask({ ...base, child, usage, quota: quotaUsed }));
+		};
+		const notStarted = (error: string): ToolResultOut => {
+			record(
+				{
+					trace_dir: childDir,
+					status: "not_started",
+					exit_code: null,
+					signal: null,
+					stop_reason: null,
+					error,
+					output_chars: 0,
+					output_truncated: false,
+					wall_ms: 0,
+					pace_wait_ms: 0,
+				},
+				{ calls: 0, failed_attempts: 0, cost_usd: 0, pi_cost_usd: 0, unpriced_calls: 0, models: [] },
+				{ source: "none", requests: [] },
+			);
+			stderr(`router: sub-task ${index}: ${error}`);
+			return toolText(`Sub-task ${index} was not started: ${error}.`, true);
+		};
+
+		const slash = decision.to.model.indexOf("/");
+		const target = { provider: decision.to.model.slice(0, slash), id: decision.to.model.slice(slash + 1) };
+		// decide() leaves a decision below its floor only through gemini_signature_lock, which has nothing to lock here.
+		if (decision.to.tier < decision.floor.tier) {
+			return notStarted(`the decision (tier ${decision.to.tier}) is below the floor (tier ${decision.floor.tier})`);
+		}
+		if (!ctx.modelRegistry.find(target.provider, target.id)) return notStarted(`Pi's model registry has no "${decision.to.model}"`);
+
+		// The child's first request keeps its distance from the parent's last one on the same model (pacer.ts).
+		const policyTarget = findModel(policy, target);
+		let paceWait = 0;
+		if (policyTarget) {
+			paceWait = pacer.reserve(decision.to.model, policyTarget.rpm, now()).wait_ms;
+			if (paceWait > 0) await sleep(paceWait);
+		}
+		const invocation = (deps.piInvocation ?? ((args: string[]) => piInvocation(args)))(childArgs(target, extensionFile));
+		const run = await runChild({
+			spawn: deps.spawn ?? (nodeSpawn as unknown as SpawnLike),
+			command: invocation.command,
+			args: invocation.args,
+			cwd: ctx.cwd,
+			env: childEnv(deps.env, { traceDir: childDir, index, quotaRemaining: quota.remaining() }),
+			input: prompt,
+			signal,
+			now,
+		});
+
+		const usage = summarizeUsage(run.messages, (model, u) => ledger.callCost(model, u));
+		subtaskSpentUsd += usage.cost_usd + usage.models.filter((m) => m.cost_usd === null).reduce((sum, m) => sum + m.pi_cost_usd, 0);
+		const quotaUsed = childQuota(join(childDir, TRACE_FILE), run.messages, (model) => quota.groupOf(model));
+		for (const r of quotaUsed.requests) quota.add(r.group, r.requests);
+		// The parent's next request to a model the child used waits one spacing after the child ended.
+		for (const m of usage.models) {
+			const cut = m.model.indexOf("/");
+			const used = findModel(policy, { provider: m.model.slice(0, cut), id: m.model.slice(cut + 1) });
+			if (used) pacer.reserve(m.model, used.rpm, now());
+		}
+		const answer = capOutput(run.output);
+		record(
+			{
+				trace_dir: childDir,
+				status: run.status,
+				exit_code: run.exit_code,
+				signal: run.signal,
+				stop_reason: run.stop_reason,
+				error: run.error,
+				output_chars: run.output.length,
+				output_truncated: answer.truncated,
+				wall_ms: run.wall_ms,
+				pace_wait_ms: paceWait,
+			},
+			usage,
+			quotaUsed,
+		);
+		const details = { subtask_index: index, model: decision.to.model, status: run.status };
+		const head = `Sub-task ${index} ran on ${decision.to.model} (${run.status}, ${usage.calls} call(s)).`;
+		if (run.status !== "completed") {
+			stderr(`router: sub-task ${index}: ${run.status}: ${run.error ?? "no detail"}`);
+			const last = answer.text ? `\nIts last answer:\n${answer.text}` : "";
+			return toolText(`${head} ${run.error ?? ""}${last}`, true, details);
+		}
+		return toolText(`${head}\n\n${answer.text || "(the sub-task gave no answer)"}`, false, details);
+	}
+
 	return {
 		writer,
 		traceDir,
 		routing,
-		routeText: () => routeText(taskId, routing, decisions),
+		routeText: () => routeText(taskId, routing, routeLog),
 	};
 }

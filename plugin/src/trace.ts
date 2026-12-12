@@ -16,8 +16,10 @@
  * Besides decisions and task_end, the plugin appends one-off lines: plugin_loaded, load_error, routing_off,
  * usage (a call's usage when routing is off), provider_error (a failed attempt), pace (a wait before a
  * request, to stay under the model's rpm limit), compaction, handler_error, quota (daily request counts
- * per policy group, once at load and once at the end), and the two lines written when the plugin ends
- * the session itself: switch_test_end (smoke runs) and floor_unmet_abort.
+ * per policy group, once at load and once at the end), the two lines written when the plugin ends
+ * the session itself: switch_test_end (smoke runs) and floor_unmet_abort, and two lines that only a
+ * routed session writes: subtask (level "subtask": the decision that chose a fresh-context child's model,
+ * and the child's usage; subtask.ts) and route_off (the /route off command).
  *
  * Every line is validated against the schema before it is written; an invalid line is refused.
  */
@@ -57,6 +59,7 @@ export interface TaskOutcome {
 	/** How Pi's run ended. */
 	pi_status: "completed" | "aborted" | "error";
 	calls: number;
+	/** Parent spend plus sub-tasks' spend (same cost the ceiling uses). */
 	total_cost_usd: number;
 }
 
@@ -249,6 +252,107 @@ export interface HandlerErrorRecord extends Header<"handler_error"> {
 	message: string;
 }
 
+/** A sub-task's spec as the model wrote it (the subtask tool's parameters). */
+export interface SubtaskSpec {
+	goal: string;
+	relevant_files: string[];
+	known: string;
+	to_return: string;
+}
+
+/** The decision that chose the child's starting model (decide() in a cold cache scope). */
+export interface SubtaskDecision {
+	engine: Decision["engine"];
+	rule: Decision["rule"];
+	rules_fired: Decision["rules_fired"];
+	/** The parent session's model when the sub-task started. */
+	from: Decision["from"];
+	/** The child's starting model. */
+	chosen: Decision["to"];
+	switched: boolean;
+	floor: Decision["floor"];
+	ceiling: Decision["ceiling"];
+	latency_rule: Decision["latency"];
+	estimate: Decision["estimate"];
+	/** The child's cache scope: new and empty, so every model is priced cold. */
+	scope: string;
+	/** Paths the floors were checked against: the parent's edits so far plus the spec's relevant files. */
+	paths: string[];
+}
+
+/** Usage of one model in the child, from the child's assistant messages (Pi's JSON event stream). */
+export interface SubtaskModelUsage {
+	model: string;
+	calls: number;
+	failed_attempts: number;
+	input_tokens: number;
+	output_tokens: number;
+	cache_read_tokens: number;
+	cache_write_tokens: number;
+	prompt_tokens: number;
+	/** At the policy's prices; null when the policy does not list the model. */
+	cost_usd: number | null;
+	pi_cost_usd: number;
+}
+
+/** One sub-task, written to the parent trace when the child has exited (or could not start). */
+export interface SubtaskRecord extends Header<"subtask"> {
+	level: "subtask";
+	/** 1 for the session's first sub-task. */
+	subtask_index: number;
+	/** The parent call whose tool call started the sub-task; null before the first call finished. */
+	parent_call_index: number | null;
+	/** The demo prompt (ROUTER_SUBTASK_DEMO=1, smoke runs only) was in the session. */
+	demo: boolean;
+	spec: SubtaskSpec;
+	prompt_chars: number;
+	decision: SubtaskDecision;
+	child: {
+		/** ROUTER_TRACE_DIR of the child: its own trace.jsonl, receipt and route.txt. */
+		trace_dir: string;
+		/** completed / failed / aborted as Pi ended; not_started when no process ran. */
+		status: "completed" | "failed" | "aborted" | "not_started";
+		exit_code: number | null;
+		signal: string | null;
+		stop_reason: string | null;
+		error: string | null;
+		/** Characters of the child's final answer, and whether the tool result cut it. */
+		output_chars: number;
+		output_truncated: boolean;
+		/** Wall time from spawn to exit. */
+		wall_ms: number;
+		/** The parent waited this long for the chosen model's request slot before starting the child. */
+		pace_wait_ms: number;
+	};
+	usage: {
+		calls: number;
+		failed_attempts: number;
+		/** Sum at policy prices over models the policy lists. */
+		cost_usd: number;
+		pi_cost_usd: number;
+		unpriced_calls: number;
+		models: SubtaskModelUsage[];
+	};
+	/** Daily-quota requests the child made, added to the parent's count. child_trace: the child's own
+	 * quota end line; child_messages: one per assistant message (a lower bound: provider retries are not
+	 * seen); none: the child made no request. */
+	quota: { source: "child_trace" | "child_messages" | "none"; requests: { group: string; requests: number }[] };
+}
+
+/** The /route off command: routing stops for the rest of the session and Pi goes back to its starting model
+ * unless gemini_signature_lock refuses that switch (in which case Pi stays on its current model). */
+export interface RouteOffRecord extends Header<"route_off"> {
+	/** The next call, the first one routing no longer decides. */
+	call_index: number;
+	/** The model when the command ran, and the session's starting model; null when Pi had no model. */
+	from_model: string | null;
+	to_model: string | null;
+	/** refused_by_lock: gemini_signature_lock refused switching back to the starting model; Pi stayed on from_model. */
+	set_model: Applied["set_model"] | "refused_by_lock";
+	/** Set when gemini_signature_lock refused switching back to the starting model (expected HTTP 400). */
+	warning: string | null;
+}
+
 export type TraceRecord =
 	| DecisionRecord
 	| TaskEndRecord
@@ -262,7 +366,9 @@ export type TraceRecord =
 	| SwitchTestEndRecord
 	| FloorUnmetAbortRecord
 	| QuotaRecord
-	| HandlerErrorRecord;
+	| HandlerErrorRecord
+	| SubtaskRecord
+	| RouteOffRecord;
 
 /** A line of the filled copy: the raw line plus what is only known after the trial. */
 export type FilledRecord = TraceRecord & {
@@ -316,33 +422,31 @@ const header = (type: string, taskId: Spec = str) => ({
 	task_id: taskId,
 });
 
-const DECISION_SCHEMA: Spec = obj({
-	type: constant("decision"),
-	schema_version: constant(TRACE_SCHEMA_VERSION),
-	timestamp,
-	task_id: str,
-	call_index: count,
-	engine: obj({
-		name: str,
-		input: obj({
-			turn_index: count,
-			failed_commands_in_a_row: count,
-			failing_test_runs_in_a_row: count,
-			same_region_edits: count,
-			turns_without_progress: count,
-			progress_turns_in_a_row: count,
-			prefix_tokens: count,
-			files_touched: count,
-			current_tier: int(1),
-			max_tier: int(1),
-		}),
-		output: obj({
-			tier: num(),
-			effort: oneOf(["low", "medium", "high"]),
-			confidence: num({ min: 0, max: 1 }),
-			reasons: list(str),
-		}),
+const ENGINE_SPEC = obj({
+	name: str,
+	input: obj({
+		turn_index: count,
+		failed_commands_in_a_row: count,
+		failing_test_runs_in_a_row: count,
+		same_region_edits: count,
+		turns_without_progress: count,
+		progress_turns_in_a_row: count,
+		prefix_tokens: count,
+		files_touched: count,
+		current_tier: int(1),
+		max_tier: int(1),
 	}),
+	output: obj({
+		tier: num(),
+		effort: oneOf(["low", "medium", "high"]),
+		confidence: num({ min: 0, max: 1 }),
+		reasons: list(str),
+	}),
+});
+
+/** The fields a decision record and a sub-task's decision share. */
+const DECISION_CORE = {
+	engine: ENGINE_SPEC,
 	rule: oneOf(RULE_IDS),
 	rules_fired: list(obj({ rule: oneOf(RULE_IDS), tier: int(1), detail: str })),
 	from: obj({ model: str, tier: int(1) }),
@@ -362,6 +466,17 @@ const DECISION_SCHEMA: Spec = obj({
 			obj({ stay: CALL_ESTIMATE, switch: CALL_ESTIMATE, delta_usd: num(), payback_calls: nullable(num({ min: 0 })) }),
 		),
 	}),
+};
+
+const SET_MODEL = oneOf(["not_needed", "ok", "refused", "not_found"]);
+
+const DECISION_SCHEMA: Spec = obj({
+	type: constant("decision"),
+	schema_version: constant(TRACE_SCHEMA_VERSION),
+	timestamp,
+	task_id: str,
+	call_index: count,
+	...DECISION_CORE,
 	next_prompt: obj({
 		tokens: count,
 		last_prompt_tokens: count,
@@ -370,7 +485,7 @@ const DECISION_SCHEMA: Spec = obj({
 		method: constant(NEXT_PROMPT_METHOD),
 	}),
 	applied: obj({
-		set_model: oneOf(["not_needed", "ok", "refused", "not_found"]),
+		set_model: SET_MODEL,
 		model: str,
 		effort: constant("not_applied"),
 	}),
@@ -466,6 +581,61 @@ const RAW_SCHEMAS: Readonly<Record<TraceRecord["type"], Spec>> = {
 		floor_globs: list(str, 1),
 		paths: list(str, 1),
 		lock: str,
+	}),
+	subtask: obj({
+		...header("subtask"),
+		level: constant("subtask"),
+		subtask_index: int(1),
+		parent_call_index: nullable(count),
+		demo: bool,
+		spec: obj({ goal: str, relevant_files: list(str), known: str, to_return: str }),
+		prompt_chars: count,
+		decision: obj({ ...DECISION_CORE, scope: str, paths: list(str) }),
+		child: obj({
+			trace_dir: str,
+			status: oneOf(["completed", "failed", "aborted", "not_started"]),
+			exit_code: nullable(count),
+			signal: nullable(str),
+			stop_reason: nullable(str),
+			error: nullable(str),
+			output_chars: count,
+			output_truncated: bool,
+			wall_ms: num({ min: 0 }),
+			pace_wait_ms: num({ min: 0 }),
+		}),
+		usage: obj({
+			calls: count,
+			failed_attempts: count,
+			cost_usd: usd,
+			pi_cost_usd: usd,
+			unpriced_calls: count,
+			models: list(
+				obj({
+					model: str,
+					calls: count,
+					failed_attempts: count,
+					input_tokens: count,
+					output_tokens: count,
+					cache_read_tokens: count,
+					cache_write_tokens: count,
+					prompt_tokens: count,
+					cost_usd: nullable(usd),
+					pi_cost_usd: usd,
+				}),
+			),
+		}),
+		quota: obj({
+			source: oneOf(["child_trace", "child_messages", "none"]),
+			requests: list(obj({ group: str, requests: count })),
+		}),
+	}),
+	route_off: obj({
+		...header("route_off"),
+		call_index: count,
+		from_model: nullable(str),
+		to_model: nullable(str),
+		set_model: oneOf(["not_needed", "ok", "refused", "not_found", "refused_by_lock"]),
+		warning: nullable(str),
 	}),
 };
 const RECORD_TYPES = Object.keys(RAW_SCHEMAS);
@@ -621,6 +791,12 @@ export class TraceWriter {
 	}
 	handlerError(fields: Fields<HandlerErrorRecord>): HandlerErrorRecord {
 		return this.#line<HandlerErrorRecord>("handler_error", fields);
+	}
+	subtask(fields: Fields<SubtaskRecord>): SubtaskRecord {
+		return this.#line<SubtaskRecord>("subtask", fields);
+	}
+	routeOff(fields: Fields<RouteOffRecord>): RouteOffRecord {
+		return this.#line<RouteOffRecord>("route_off", fields);
 	}
 
 	/** Hold a decision until its call finishes. */

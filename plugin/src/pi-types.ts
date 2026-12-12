@@ -7,8 +7,19 @@
  * - pi.setModel(model): Promise<boolean>; false = no auth for the
  *   model's provider                                                 dist/core/extensions/types.d.ts:1352-1356
  * - ctx.cwd, ctx.model, ctx.modelRegistry                            dist/core/extensions/types.d.ts:238-252
- * - ctx.abort(): stop the agent (used only by the switch test)       dist/core/extensions/types.d.ts:267;
+ * - ctx.abort(): stop the agent (switch test, floor_unmet_abort)     dist/core/extensions/types.d.ts:267;
  *                                                                     dist/core/extensions/runner.js:681-684
+ * - ctx.hasUI, ctx.ui.notify (a no-op outside the TUI and RPC modes: dist/core/extensions/runner.js:137),
+ *   ctx.getSystemPrompt()                                            dist/core/extensions/types.d.ts:96, 240,
+ *                                                                     244, 277
+ * - pi.registerCommand(name, {description, handler(args, ctx)})     dist/core/extensions/types.d.ts:1221-1227,
+ *                                                                     1281
+ * - pi.registerTool({name, label, description, promptSnippet, parameters, executionMode, execute})
+ *                                                                     dist/core/extensions/types.d.ts:478-540, 1279
+ * - tool result {content, details, isError}                         pi-agent-core dist/types.d.ts:370-386
+ * - before_agent_start may return {message}: a custom message after the prompt, sent to the model as a
+ *   user message                                                     dist/core/extensions/types.d.ts:1153-1157;
+ *                                                                     runner.js:1157-1160; dist/core/messages.js:97-103
  * - ctx.modelRegistry.find(provider, modelId)                        dist/core/model-registry.d.ts:29
  * - AssistantMessage provider/model/usage/stopReason/errorMessage    pi-ai dist/types.d.ts:403-415
  * - AssistantMessage content: (TextContent|ThinkingContent|ToolCall)[]; ToolCall type "toolCall"
@@ -31,6 +42,10 @@ export interface PiContextLike {
 	model: PiModelLike | undefined;
 	modelRegistry: { find(provider: string, modelId: string): PiModelLike | undefined };
 	abort(): void;
+	/** Optional here so tests can leave them out; Pi always sets them. */
+	hasUI?: boolean;
+	ui?: { notify(message: string, type?: "info" | "warning" | "error"): void };
+	getSystemPrompt?(): string;
 }
 
 export interface AssistantMessageLike {
@@ -59,7 +74,39 @@ export interface PiEvents {
 
 export type PiEventName = keyof PiEvents;
 
+export interface CommandLike {
+	description?: string;
+	handler(args: string, ctx: PiContextLike): Promise<void>;
+}
+
+export interface ToolResultOut {
+	content: { type: "text"; text: string }[];
+	details: unknown;
+	isError?: boolean;
+}
+
+export interface ToolLike {
+	name: string;
+	label: string;
+	description: string;
+	promptSnippet?: string;
+	/** JSON Schema of the tool's arguments. */
+	parameters: unknown;
+	executionMode?: "sequential" | "parallel";
+	execute(toolCallId: string, params: unknown, signal: AbortSignal | undefined, onUpdate: unknown, ctx: PiContextLike): Promise<ToolResultOut>;
+}
+
+export interface BeforeAgentStartResultLike {
+	message?: { customType: string; content: string; display: boolean };
+}
+
 export interface PiApiLike {
 	on<E extends PiEventName>(event: E, handler: (event: PiEvents[E], ctx: PiContextLike) => Promise<undefined> | undefined): unknown;
+	on(
+		event: "before_agent_start",
+		handler: (event: { type: "before_agent_start" }, ctx: PiContextLike) => Promise<BeforeAgentStartResultLike | undefined>,
+	): unknown;
 	setModel(model: PiModelLike): Promise<boolean>;
+	registerCommand(name: string, options: CommandLike): void;
+	registerTool(tool: ToolLike): void;
 }

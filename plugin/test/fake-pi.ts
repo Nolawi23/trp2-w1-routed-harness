@@ -13,7 +13,18 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AssistantMessageLike, PiApiLike, PiContextLike, PiEventName, PiEvents, PiModelLike } from "../src/pi-types.ts";
+import type {
+	AssistantMessageLike,
+	BeforeAgentStartResultLike,
+	CommandLike,
+	PiApiLike,
+	PiContextLike,
+	PiEventName,
+	PiEvents,
+	PiModelLike,
+	ToolLike,
+	ToolResultOut,
+} from "../src/pi-types.ts";
 import { type Router, type RouterDeps, startRouter, TRACE_FILE } from "../src/router.ts";
 import type { ToolResultLike } from "../src/signals.ts";
 import type { PiUsage } from "../src/trace.ts";
@@ -29,9 +40,14 @@ export const REGISTRY: PiModelLike[] = [
 
 export class FakePi implements PiApiLike {
 	handlers = new Map<string, Handler[]>();
+	beforeAgentStartHandlers: ((event: { type: "before_agent_start" }, ctx: PiContextLike) => Promise<BeforeAgentStartResultLike | undefined>)[] = [];
+	commands = new Map<string, CommandLike>();
+	tools = new Map<string, ToolLike>();
 	setModelCalls: string[] = [];
 	setModelResult = true;
 	aborts = 0;
+	/** What the router showed with ctx.ui.notify (when hasUI is true). */
+	notices: { text: string; level: string | undefined }[] = [];
 	ctx: PiContextLike;
 
 	constructor(start: PiModelLike = REGISTRY[0], cwd = "/work") {
@@ -42,13 +58,54 @@ export class FakePi implements PiApiLike {
 			abort: () => {
 				this.aborts++;
 			},
+			hasUI: false,
+			ui: { notify: (text, level) => this.notices.push({ text, level }) },
+			getSystemPrompt: () => "system prompt",
 		};
 	}
 
-	on<E extends PiEventName>(event: E, handler: (event: PiEvents[E], ctx: PiContextLike) => Promise<undefined> | undefined): void {
+	on(event: string, handler: (event: any, ctx: PiContextLike) => any): void {
+		if (event === "before_agent_start") {
+			this.beforeAgentStartHandlers.push(handler);
+			return;
+		}
 		const list = this.handlers.get(event) ?? [];
 		list.push(handler as Handler);
 		this.handlers.set(event, list);
+	}
+
+	registerCommand(name: string, options: CommandLike): void {
+		assert.ok(!this.commands.has(name), `command /${name} registered twice`);
+		this.commands.set(name, options);
+	}
+
+	registerTool(tool: ToolLike): void {
+		assert.ok(!this.tools.has(tool.name), `tool ${tool.name} registered twice`);
+		this.tools.set(tool.name, tool);
+	}
+
+	/** Run a command as Pi does when the user types "/name args" (agent-session.js:1821-1833). */
+	async command(name: string, args = ""): Promise<void> {
+		const command = this.commands.get(name);
+		assert.ok(command, `no /${name} command`);
+		await command.handler(args, this.ctx);
+	}
+
+	/** Call a registered tool as the agent loop does. */
+	async tool(name: string, params: unknown, signal?: AbortSignal): Promise<ToolResultOut> {
+		const tool = this.tools.get(name);
+		assert.ok(tool, `no ${name} tool`);
+		return tool.execute("call-1", params, signal, undefined, this.ctx);
+	}
+
+	/** Fire before_agent_start and collect the messages handlers add (runner.js:1144-1177). */
+	async beforeAgentStart(): Promise<BeforeAgentStartResultLike["message"][]> {
+		const messages: BeforeAgentStartResultLike["message"][] = [];
+		for (const handler of this.beforeAgentStartHandlers) {
+			const result = await handler({ type: "before_agent_start" }, this.ctx);
+			if (result?.message) messages.push(result.message);
+		}
+		return messages;
 	}
 
 	async setModel(model: PiModelLike): Promise<boolean> {

@@ -42,6 +42,8 @@ describe("index.ts (the extension factory Pi calls)", () => {
 		assert.equal(loaded.pi_version, "1.8.0-stub");
 		assert.equal(loaded.task_id, "t-index");
 		assert.ok(pi.handlers.size > 0);
+		assert.ok(pi.commands.has("route"), "/route (routing on)");
+		assert.ok(pi.tools.has("subtask"), "the subtask tool: index.ts passes its own file for the child's --extension");
 	});
 
 	test("throws during load when the environment is incomplete (Pi then exits 1 in print mode)", async () => {

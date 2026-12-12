@@ -100,6 +100,12 @@ export class QuotaLedger {
 		if (group !== null) this.#used.set(group, (this.#used.get(group) ?? 0) + 1);
 	}
 
+	/** Count `requests` more against `group`: a sub-task's requests, made in the child's own process. */
+	add(group: string, requests: number): void {
+		if (!this.#used.has(group) || !Number.isInteger(requests) || requests <= 0) return;
+		this.#used.set(group, (this.#used.get(group) ?? 0) + requests);
+	}
+
 	/** Requests counted so far, per group. */
 	used(group: string): number {
 		return this.#used.get(group) ?? 0;

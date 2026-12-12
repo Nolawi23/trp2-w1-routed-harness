@@ -95,6 +95,26 @@ request at step 3 (agent-session.js:529-556). `request.reason` is `user | contin
 kept on the session branch and survives compaction. The run selects it with `--model provider/id`
 (docs/virtual-models.md:3-5, 63-110; `examples/extensions/jev-router.ts`). Not tested with Harbor.
 
+## 6. Commands, a tool and a sub-task (plugin 0.6.0: `/route`, `/route off`, `subtask`)
+
+Read on 12 Dec 2026 from the same tarballs.
+
+| Question | Answer | Where |
+|---|---|---|
+| Register a command | `pi.registerCommand(name, { description?, getArgumentCompletions?, handler(args, ctx) })` | pca `dist/core/extensions/types.d.ts:1221-1227, 1281` |
+| How a typed `/name args` runs | split at the first space; the extension command runs at once, even while the agent streams, and no prompt is sent | pca `dist/core/agent-session.js:1723-1732, 1821-1843` |
+| Show text from a command | `ctx.ui.notify(message, "info" \| "warning" \| "error")`; `ctx.hasUI` is false in print and JSON mode, where `notify` does nothing | types.d.ts:96, 240, 244; pca `dist/core/extensions/runner.js:137` |
+| Register a tool | `pi.registerTool({ name, label, description, promptSnippet?, parameters, executionMode?, execute(toolCallId, params, signal, onUpdate, ctx) })` | types.d.ts:478-540, 1279 |
+| Tool parameters without TypeBox | any JSON Schema: Pi compiles it with its own validator; Gemini gets it as `parametersJsonSchema` | ai `dist/utils/validation.js:40-55`; ai `dist/api/google-shared.js:426-445` |
+| One tool call at a time | `executionMode: "sequential"` on one tool makes the whole batch sequential | pac `dist/agent-loop.js:374` |
+| Report a tool failure without throwing | return `{ content, details, isError: true }` | pac `dist/types.d.ts:370-386`; `dist/agent-loop.js:582` |
+| Add a message at the start of a run | a `before_agent_start` handler returns `{ message: { customType, content, display } }`; Pi sends custom messages to the model as user messages | types.d.ts:748-770, 1153-1157; runner.js:1144-1177; pca `dist/core/messages.js:97-103` |
+| The system prompt, for a size estimate | `ctx.getSystemPrompt()` | types.d.ts:277 |
+| Child Pi with an explicit provider | `--provider P --model ID` (the form Harbor's adapter uses); resolved against every model, provider matched first | pca `dist/cli/args.js:100-105`; `dist/main.js:400-410`; `dist/core/model-resolver.js:307-335`; Harbor `agents/installed/pi.py:521-525` |
+| Child's prompt on stdin | print mode reads piped stdin as the first message when stdin is not a TTY | pca `dist/main.js:54-71, 816-825`; Harbor `installed/pi.py:550-552` |
+| The parent's `-e` plugin in the child | not passed on (section 4), so the plugin passes `--extension <its own index.ts>` | `plugin/src/subtask.ts` `childArgs` |
+| Usage a child spends | `pi.appendUsage` adds a `usage` session entry, but Harbor counts only `message`, `compaction` and `branch_summary` entries, so the plugin does not use it: the `subtask` trace line carries the child's usage | pca `dist/core/session-manager.js:905-918`; Harbor `installed/pi.py:670-691` |
+
 ## Not found
 
 - A bash exit code field in `BashToolDetails` (it is in `structuredContent.exit_code`, see above).

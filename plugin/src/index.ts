@@ -16,6 +16,8 @@ import { startRouter } from "./router.ts";
 
 /** engines.config.yaml ships next to src/ (pattern as in Pi's examples/extensions/doom-overlay/wad-finder.ts:7). */
 const ENGINES_CONFIG = fileURLToPath(new URL("../engines.config.yaml", import.meta.url));
+/** This file: a sub-task's child loads the plugin with --extension <it> (subtask.ts). */
+const EXTENSION_FILE = fileURLToPath(import.meta.url);
 
 export default function routerExtension(pi: PiApiLike): void {
 	startRouter(pi, {
@@ -23,5 +25,6 @@ export default function routerExtension(pi: PiApiLike): void {
 		parseYaml: yamlParserFromPi(parseFrontmatter),
 		piVersion: VERSION,
 		enginesConfigFile: ENGINES_CONFIG,
+		extensionFile: EXTENSION_FILE,
 	});
 }
