@@ -396,6 +396,16 @@ Run folders under `runs/` are gitignored. The Daytona smoke runs that count as e
 - **Kind:** observed (git); documented (policy file, source).
 - **Evidence:** `git show dcd61b1`; `policy/policy.yaml:15-21`, `:26`; `plugin/src/router.ts:301-318`; `harbor_agents/routed_pi.py:76-78`, `:178-190`; POLICY.md.
 
+### 2026-12-11 22:43: Floors could never fire with Pi in /root (found by the other session); fixed by /testbed
+- **What:**
+  - The other session found that with Pi started in `/root`, the payments/auth floors could never match. The plugin keeps paths outside Pi's working folder absolute, so relative globs never match them (`plugin/src/glob.ts:53-64`). The task code is in `/testbed`, outside `/root`.
+  - Fixed by starting Pi in `/testbed` for all configs (`dcd61b1`), before any held-out run.
+  - Decision (author): recorded in FAILURES.md as a plugin bug found before the held-out runs, with no PREDICTIONS row.
+  - Second backup committed and pushed: `fe6eae4` (POLICY.md, README.md, notes/LOG.md, KNOWN_GAPS.md, DESIGN.md), after a clean key scan.
+  - Coming next: policy version 5, a quota guard. Tonight's night run drops B's threshold to 10. POLICY.md needs one more update once it is committed. The stale `router.ts` line references in DESIGN.md and KNOWN_GAPS will be fixed in the final verification pass.
+- **Kind:** documented (source); decision (author).
+- **Evidence:** `plugin/src/glob.ts:53-64`; `harbor_agents/routed_pi.py:76-78`, `:178-190`; KNOWN_GAPS.md #28; FAILURES.md "Plugin bugs found before the held-out runs".
+
 ### 2026-12-11 22:57: Policy version 5 (frozen): quota guard; run-night takes B's stop threshold as an argument
 - **What:**
   - Plugin 0.5.0, `policy/policy.yaml` **version 5**, frozen for every held-out run of A, B and Best. The other values are unchanged from version 4. Commit "Policy v5: quota guard; run-night B threshold argument"; 183 tests, tsc clean.
@@ -406,3 +416,12 @@ Run folders under `runs/` are gitignored. The Daytona smoke runs that count as e
   - Line references at `dcd61b1` that this commit moves (for the final verification pass): `plugin/src/router.ts` floor check 301-319 is now 334-351; `plugin/src/decide.ts` lock 250-270 is now 259-279; `plugin/src/trace.ts:177`, `:429` are now `:178`, `:461`; `plugin/test/switchtest.test.ts:219`, `:247` are now `:222`, `:250`.
 - **Kind:** decision (author: the guard, its keys, threshold argument); documented (Pi and Harbor source); inference (the 25 reason); observed (tests, offline argument checks; no run yet).
 - **Evidence:** `policy/policy.yaml:60-62`, `:90`, `:127-135`; `plugin/src/decide.ts:281-306`; `plugin/src/quota.ts`; `plugin/src/router.ts:249-270`, `:480-491`; `plugin/src/trace.ts:225`, `:452`; `scripts/run-config.sh:44-47`, `:158`, `:197-201`; `scripts/run-night.sh:26`, `:108-109`; Pi 1.8.0 pi-ai `dist/utils/provider-retry.js:77-99`, `dist/api/openai-completions.js:127-142`, pi-coding-agent `dist/core/agent-session.js:3233-3242`; Harbor `cli/utils.py:210-232`, `environments/daytona/environment.py:2102`; `plugin/test/quota.test.ts`; KNOWN_GAPS.md #7, #30.
+
+### 2026-12-11 23:00: Policy version 5 committed and frozen (quota guard); POLICY.md moved to version 5
+- **What:**
+  - The other session committed `e839c03` (22:58 EAT, "Policy v5: quota guard; run-night B threshold argument"). Plugin 0.5.0.
+  - Version 5 adds `daily_quota` per model (Lightning: group `openrouter_free`, limit 50; Flash-Lite: none) and `quota_guard_min_remaining: 25`. The new rule `quota_guard` refuses a step down into a model whose group has fewer than 25 requests left today. A missing count counts as 0 (fail closed). The other values are as in version 4. Version 5 is frozen for every held-out run of A, B and Best.
+  - `scripts/run-config.sh` passes OpenRouter's count to the plugin as `ROUTER_QUOTA_REMAINING`. `scripts/run-night.sh` takes B's stop threshold as an argument (default 30, `run-night.sh:26`). The author says tonight's run uses 10 for B (chat; not in a file).
+  - POLICY.md now describes version 5. Every file:line was remapped from `dcd61b1` to `e839c03` by matching unchanged lines, and the four that changed were rewritten by hand. The new rule is 7 (quota guard), and "Don't switch without a good reason" is now 8. "Daily caps" and the version history were updated. The README row now says version 5.
+- **Kind:** observed (git); documented (policy file, source); author statement (threshold 10).
+- **Evidence:** `git show e839c03`; `policy/policy.yaml:18-26`, `:31`, `:60-62`, `:127-135`; `plugin/src/decide.ts:281-306`; `plugin/src/quota.ts`; POLICY.md.

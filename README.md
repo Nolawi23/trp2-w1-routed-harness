@@ -50,7 +50,7 @@ Run logs under runs/ and evidence/ contain Pi's built-in system prompt as Pi pri
 | [DESIGN.md](DESIGN.md) | DRAFT: how the plugin loads, pool, engines, routing levels, switch-cost model, compaction, model-change timing |
 | [FAILURES.md](FAILURES.md) | DRAFT: every failure seen, matched to PREDICTIONS.md |
 | [KNOWN_GAPS.md](KNOWN_GAPS.md) | DRAFT: what is missing, assumed or unproven |
-| [POLICY.md](POLICY.md) | DRAFT: the routing policy (version 4, frozen) in plain words, each rule with its code |
+| [POLICY.md](POLICY.md) | DRAFT: the routing policy (version 5, frozen) in plain words, each rule with its code |
 | [CLAIMS.md](CLAIMS.md) | DRAFT: every claim with its evidence and confidence, plus findings nobody asked about |
 | [MEMO.md](MEMO.md) | DRAFT skeleton: the recommendation, after the results |
 | [notes/LOG.md](notes/LOG.md) | Dated event log with evidence paths |
