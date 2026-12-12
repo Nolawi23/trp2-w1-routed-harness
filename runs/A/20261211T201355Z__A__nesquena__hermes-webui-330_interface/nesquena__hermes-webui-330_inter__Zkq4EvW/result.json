@@ -1,0 +1,147 @@
+{
+    "schema_version": 1,
+    "id": "9f3c0b37-0df7-4a71-ab5d-d79e9cef421a",
+    "task_name": "swe-rebench/nesquena__hermes-webui-330_interface",
+    "trial_name": "nesquena__hermes-webui-330_inter__Zkq4EvW",
+    "trial_uri": "file:///Users/nolawi/TRP2/WEEK%201/trp2-w1-routed-harness/runs/A/20261211T201355Z__A__nesquena__hermes-webui-330_interface/nesquena__hermes-webui-330_inter__Zkq4EvW",
+    "task_id": {
+        "org": "swe-rebench",
+        "name": "nesquena__hermes-webui-330_interface",
+        "ref": "sha256:32fa6f55229e4a29a0ce24d823a9f7b21340d731031334428d730be44b668444"
+    },
+    "source": "swe-rebench/swe-rebench-leaderboard",
+    "task_checksum": "dcfc40e1088b04ac60781a040226322d983ce08a1877172c9a1f602b512998c5",
+    "config": {
+        "schema_version": 1,
+        "task": {
+            "path": null,
+            "git_url": null,
+            "git_commit_id": null,
+            "name": "swe-rebench/nesquena__hermes-webui-330_interface",
+            "ref": "sha256:32fa6f55229e4a29a0ce24d823a9f7b21340d731031334428d730be44b668444",
+            "overwrite": false,
+            "download_dir": null,
+            "source": "swe-rebench/swe-rebench-leaderboard"
+        },
+        "trial_name": "nesquena__hermes-webui-330_inter__Zkq4EvW",
+        "trials_dir": "runs/A/20261211T201355Z__A__nesquena__hermes-webui-330_interface",
+        "install_only": false,
+        "timeout_multiplier": 1.0,
+        "agent_timeout_multiplier": null,
+        "verifier_timeout_multiplier": null,
+        "agent_setup_timeout_multiplier": null,
+        "environment_build_timeout_multiplier": null,
+        "agent": {
+            "name": "harbor_agents.routed_pi:RoutedPi",
+            "import_path": null,
+            "model_name": "google/gemini-3.5-flash-lite",
+            "base_url": null,
+            "model_api_key_name": null,
+            "model_api_format": null,
+            "skip_model_parsing": true,
+            "n_concurrent": null,
+            "concurrency_group": null,
+            "skills": [],
+            "override_timeout_sec": null,
+            "override_setup_timeout_sec": null,
+            "max_timeout_sec": null,
+            "resume_trajectory": false,
+            "load_trajectory": null,
+            "extra_allowed_hosts": [],
+            "kwargs": {
+                "version": "1.8.0"
+            },
+            "env": {
+                "ROUTER_TASK_ID": "nesquena__hermes-webui-330_interface",
+                "ROUTER_POLICY": "/opt/trp2-router/policy/policy.yaml",
+                "ROUTER_ENGINE": "rules",
+                "ROUTER_TRACE_DIR": "/logs/agent/router",
+                "ROUTER_OFF": "1",
+                "GEMINI_API_KEY": "${GEMINI_API_KEY}"
+            },
+            "mcp_servers": []
+        },
+        "user_agent": null,
+        "environment": {
+            "type": "daytona",
+            "import_path": null,
+            "force_build": false,
+            "delete": true,
+            "stream": false,
+            "record": false,
+            "cpu_enforcement_policy": "auto",
+            "memory_enforcement_policy": "auto",
+            "override_cpus": null,
+            "override_memory_mb": null,
+            "override_storage_mb": 10240,
+            "override_gpus": null,
+            "override_tpu": null,
+            "mounts": null,
+            "extra_docker_compose": [],
+            "kwargs": {},
+            "extra_allowed_hosts": []
+        },
+        "verifier": {
+            "override_timeout_sec": null,
+            "max_timeout_sec": null,
+            "disable": false
+        },
+        "override_error_policy": {},
+        "artifacts": [],
+        "extra_instruction_paths": [],
+        "extra_instructions": [],
+        "job_id": "2a5c24f1-2b90-4b49-882a-e1e6c7a0eed9",
+        "source_trial": null
+    },
+    "agent_info": {
+        "name": "pi",
+        "version": "1.8.0",
+        "model_info": {
+            "name": "google/gemini-3.5-flash-lite",
+            "provider": "harbor-skip-parsing"
+        }
+    },
+    "agent_result": {
+        "n_input_tokens": 417266,
+        "n_cache_tokens": 306478,
+        "n_output_tokens": 5039,
+        "cost_usd": 0.05502824,
+        "model_usage": {
+            "google/gemini-3.5-flash-lite": {
+                "n_input_tokens": 417266,
+                "n_cache_tokens": 306478,
+                "n_output_tokens": 5039,
+                "cost_usd": 0.05502824
+            }
+        },
+        "rollout_details": null,
+        "metadata": null
+    },
+    "verifier_result": {
+        "rewards": {
+            "reward": 0.0
+        }
+    },
+    "verifier_environment_mode": "shared",
+    "exception_info": null,
+    "started_at": "2026-12-11T20:13:59.948807Z",
+    "finished_at": "2026-12-11T20:16:41.816944Z",
+    "environment_setup": {
+        "started_at": "2026-12-11T20:14:00.200121Z",
+        "finished_at": "2026-12-11T20:14:03.593337Z"
+    },
+    "agent_setup": {
+        "started_at": "2026-12-11T20:14:03.593756Z",
+        "finished_at": "2026-12-11T20:14:35.556083Z"
+    },
+    "agent_execution": {
+        "started_at": "2026-12-11T20:14:35.557368Z",
+        "finished_at": "2026-12-11T20:16:19.896679Z"
+    },
+    "verifier": {
+        "started_at": "2026-12-11T20:16:30.246183Z",
+        "finished_at": "2026-12-11T20:16:41.105980Z"
+    },
+    "step_results": null,
+    "reward_valid": true
+}

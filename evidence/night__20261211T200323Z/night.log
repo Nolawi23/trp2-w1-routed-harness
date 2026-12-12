@@ -1,0 +1,129 @@
+run-night: started 2026-12-11T20:03:23Z, logs in runs/night__20261211T200323Z/
+commit e839c03 | version: 5
+held-out tasks (HELDOUT.md order): nesquena__hermes-webui-330_interface pyinfra-dev__pyinfra-1679_interface copier-org__copier-2646 olofk__fusesoc-776_interface sigma67__ytmusicapi-909_interface
+OpenRouter free-request stop threshold: switch test 30, B 10
+
+=== 1-switchtest: started 2026-12-11T20:03:23Z
+    command: env RUN_MIN_FREE_REQUESTS=30 scripts/run-config.sh Best macbre__sql-metadata-553 --switch-test
+    log:     runs/night__20261211T200323Z/1-switchtest.log
+=== 1-switchtest: exit 0, ended 2026-12-11T20:07:23Z
+    == Best / macbre__sql-metadata-553 (harbor exit 0) ==
+    trial:          runs/smoke-switchtest/20261211T200324Z__Best-switchtest-flash-lite__macbre__sql-metadata-553/macbre__sql-metadata-553__eFVarzZ
+    reward:         0
+    provider_error: 1
+    plugin_loaded:  yes
+    load_error:     no
+    pace lines:     20
+    engine:         rules | config /opt/trp2-router/plugin/engines.switchtest.yaml | switch_test True
+    pi retry:       {"settings_file": "/root/.pi/agent/settings.json", "found": true, "max_retries": 5, "base_delay_ms": null, "provider_max_retries": 2}
+    pi cwd:         /testbed
+    decision:       call 0: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                      switch test: advise down until the first switch
+                      fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=0 < 3
+    decision:       call 1: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                      switch test: advise down until the first switch
+                      fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=0 < 3
+    decision:       call 2: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                      switch test: advise down until the first switch
+                      fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=0 < 3
+    decision:       call 3: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                      switch test: advise down until the first switch
+                      fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=1 < 3, failed_commands_in_a_row=1 > 0, failing_test_runs_in_a_row=1 > 0
+    decision:       call 4: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                      switch test: advise down until the first switch
+                      fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=0 < 3, failed_commands_in_a_row=2 > 0, failing_test_runs_in_a_row=2 > 0
+    decision:       call 5: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                      switch test: advise down until the first switch
+                      fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=0 < 3, failed_commands_in_a_row=3 > 0, failing_test_runs_in_a_row=3 > 0
+    decision:       call 6: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                      switch test: advise down until the first switch
+                      fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=0 < 3, failed_commands_in_a_row=4 > 0, failing_test_runs_in_a_row=3 > 0
+    decision:       call 7: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                      switch test: advise down until the first switch
+                      fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=0 < 3, failing_test_runs_in_a_row=3 > 0
+    decision:       call 8: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                      switch test: advise down until the first switch
+                      fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=0 < 3, failing_test_runs_in_a_row=3 > 0
+    decision:       call 9: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                      switch test: advise down until the first switch
+                      fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=0 < 3, failing_test_runs_in_a_row=3 > 0
+    decision:       call 10: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                      switch test: advise down until the first switch
+                      fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=0 < 3, failing_test_runs_in_a_row=3 > 0
+    decision:       call 11: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                      switch test: advise down until the first switch
+                      fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=0 < 3, failing_test_runs_in_a_row=3 > 0
+    decision:       call 12: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                      switch test: advise down until the first switch
+                      fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=0 < 3, failing_test_runs_in_a_row=3 > 0
+    decision:       call 13: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                      switch test: advise down until the first switch
+                      fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=0 < 3, failing_test_runs_in_a_row=3 > 0
+    decision:       call 14: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                      switch test: advise down until the first switch
+                      fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=0 < 3, failing_test_runs_in_a_row=3 > 0
+    decision:       call 15: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                      switch test: advise down until the first switch
+                      fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=0 < 3, failing_test_runs_in_a_row=3 > 0
+    decision:       call 16: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                      switch test: advise down until the first switch
+                      fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=0 < 3, failing_test_runs_in_a_row=3 > 0
+    decision:       call 17: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                      switch test: advise down until the first switch
+                      fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=0 < 3, failing_test_runs_in_a_row=3 > 0
+    decision:       call 18: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                      switch test: advise down until the first switch
+                      fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=0 < 3, failing_test_runs_in_a_row=3 > 0
+    decision:       call 19: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                      switch test: advise down until the first switch
+                      fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=0 < 3, failing_test_runs_in_a_row=3 > 0
+    decision:       call 20: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                      switch test: advise down until the first switch
+                      fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=0 < 3, failing_test_runs_in_a_row=3 > 0
+    decision:       call 21: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                      switch test: advise down until the first switch
+                      fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=0 < 3, failing_test_runs_in_a_row=3 > 0
+    decision:       call 22: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                      switch test: advise down until the first switch
+                      fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=0 < 3, failing_test_runs_in_a_row=3 > 0
+    decision:       call 23: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported -
+                      switch test: advise down until the first switch
+                      fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=0 < 3, failing_test_runs_in_a_row=3 > 0
+    quota start:    env | openrouter_free start 47 (reported 47), 0 request(s), 47 left | guard below 25
+    quota end:      env | openrouter_free start 47 (reported 47), 0 request(s), 47 left | guard below 25
+    filled copy:    /Users/nolawi/TRP2/WEEK 1/trp2-w1-routed-harness/runs/smoke-switchtest/20261211T200324Z__Best-switchtest-flash-lite__macbre__sql-metadata-553/macbre__sql-metadata-553__eFVarzZ/agent/router/trace.filled.jsonl: 49 line(s), reward 0
+    job dir: runs/smoke-switchtest/20261211T200324Z__Best-switchtest-flash-lite__macbre__sql-metadata-553
+
+=== 2-B: started 2026-12-11T20:07:23Z
+    command: env RUN_MIN_FREE_REQUESTS=10 scripts/run-all.sh B nesquena__hermes-webui-330_interface pyinfra-dev__pyinfra-1679_interface copier-org__copier-2646 olofk__fusesoc-776_interface sigma67__ytmusicapi-909_interface
+    log:     runs/night__20261211T200323Z/2-B.log
+=== 2-B: exit 0, ended 2026-12-11T20:13:55Z
+    == run-all summary: B, 5 task(s), finished 2026-12-11T20:13:55Z
+    task                                   exit  reward       provider_errors  plugin_loaded            trial
+    nesquena__hermes-webui-330_interface   0     0            0                yes, cwd /testbed        runs/B/20261211T200728Z__B__nesquena__hermes-webui-330_interface/nesquena__hermes-webui-330_inter__Le43t46
+    pyinfra-dev__pyinfra-1679_interface    75    not started  -                -                        quota
+    copier-org__copier-2646                -     not run      -                -                        loop stopped
+    olofk__fusesoc-776_interface           -     not run      -                -                        loop stopped
+    sigma67__ytmusicapi-909_interface      -     not run      -                -                        loop stopped
+    stopped: pyinfra-dev__pyinfra-1679_interface not started: OpenRouter free-model requests below 10, or the count could not be read (run-config.sh exit 75; reason above). Tasks after it were not run.
+    log: runs/B/run-all__20261211T200728Z.log
+
+=== 3-A: started 2026-12-11T20:13:55Z
+    command: scripts/run-all.sh A nesquena__hermes-webui-330_interface pyinfra-dev__pyinfra-1679_interface copier-org__copier-2646 olofk__fusesoc-776_interface sigma67__ytmusicapi-909_interface
+    log:     runs/night__20261211T200323Z/3-A.log
+=== 3-A: exit 0, ended 2026-12-11T20:38:01Z
+    == run-all summary: A, 5 task(s), finished 2026-12-11T20:38:01Z
+    task                                   exit  reward       provider_errors  plugin_loaded            trial
+    nesquena__hermes-webui-330_interface   0     0            1                yes, cwd /testbed        runs/A/20261211T201355Z__A__nesquena__hermes-webui-330_interface/nesquena__hermes-webui-330_inter__Zkq4EvW
+    pyinfra-dev__pyinfra-1679_interface    0     1            1                yes, cwd /testbed        runs/A/20261211T201714Z__A__pyinfra-dev__pyinfra-1679_interface/pyinfra-dev__pyinfra-1679_interf__UJKqZMC
+    copier-org__copier-2646                0     0            1                yes, cwd /testbed        runs/A/20261211T202152Z__A__copier-org__copier-2646/copier-org__copier-2646__qwLmHmu
+    olofk__fusesoc-776_interface           0     0            1                yes, cwd /testbed        runs/A/20261211T203017Z__A__olofk__fusesoc-776_interface/olofk__fusesoc-776_interface__JBdA6xQ
+    sigma67__ytmusicapi-909_interface      0     0            1                yes, cwd /testbed        runs/A/20261211T203427Z__A__sigma67__ytmusicapi-909_interface/sigma67__ytmusicapi-909_interfac__BT5ooQK
+    log: runs/A/run-all__20261211T201355Z.log
+
+== run-night summary, finished 2026-12-11T20:38:01Z
+stage          exit  log
+1-switchtest   0     runs/night__20261211T200323Z/1-switchtest.log
+2-B            0     runs/night__20261211T200323Z/2-B.log
+3-A            0     runs/night__20261211T200323Z/3-A.log
+(exit 75 on stage 1: not started, OpenRouter count below 30 or unreadable; see its log)

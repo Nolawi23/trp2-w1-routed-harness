@@ -1,0 +1,118 @@
+openrouter free-model requests today (UTC): used 3, limit 50, remaining 47
+  (GET https://openrouter.ai/api/v1/key, data.free_model_daily_requests; fields per https://openrouter.ai/docs/api/api-reference/api-keys/get-current-key)
+config Best | task swe-rebench/macbre__sql-metadata-553 | model google/gemini-3.5-flash-lite | ROUTER_OFF=0 | engine rules | switch test 1 | pi 1.8.0 | daytona, storage 10240 MB
+ROUTER_QUOTA_REMAINING: {"openrouter_free":47}
+job: runs/smoke-switchtest/20261211T200324Z__Best-switchtest-flash-lite__macbre__sql-metadata-553
+
+routed_pi: Pi starts in /testbed
+  1/1 Mean: 0.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:03:39 0:00:00
+swe-rebench/swe-rebench-leaderboard • pi • google/gemini-3.5-flash-lite
+┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓
+┃ Trials ┃ Exceptions ┃  Mean ┃
+┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩
+│      1 │          0 │ 0.000 │
+└────────┴────────────┴───────┘
+
+┏━━━━━━━━┳━━━━━━━┓
+┃ Reward ┃ Count ┃
+┡━━━━━━━━╇━━━━━━━┩
+│ 0.0    │     1 │
+└────────┴───────┘
+
+Job Info
+Total runtime: 3m 39s
+Results written to 
+runs/smoke-switchtest/20261211T200324Z__Best-switchtest-flash-lite__macbre__sql-
+metadata-553/result.json
+Inspect results by running `harbor view runs/smoke-switchtest`
+Share results by running `harbor upload 
+runs/smoke-switchtest/20261211T200324Z__Best-switchtest-flash-lite__macbre__sql-
+metadata-553`
+
+
+== Best / macbre__sql-metadata-553 (harbor exit 0) ==
+trial:          runs/smoke-switchtest/20261211T200324Z__Best-switchtest-flash-lite__macbre__sql-metadata-553/macbre__sql-metadata-553__eFVarzZ
+reward:         0
+provider_error: 1
+plugin_loaded:  yes
+load_error:     no
+pace lines:     20
+engine:         rules | config /opt/trp2-router/plugin/engines.switchtest.yaml | switch_test True
+pi retry:       {"settings_file": "/root/.pi/agent/settings.json", "found": true, "max_retries": 5, "base_delay_ms": null, "provider_max_retries": 2}
+pi cwd:         /testbed
+decision:       call 0: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                  switch test: advise down until the first switch
+                  fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=0 < 3
+decision:       call 1: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                  switch test: advise down until the first switch
+                  fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=0 < 3
+decision:       call 2: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                  switch test: advise down until the first switch
+                  fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=0 < 3
+decision:       call 3: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                  switch test: advise down until the first switch
+                  fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=1 < 3, failed_commands_in_a_row=1 > 0, failing_test_runs_in_a_row=1 > 0
+decision:       call 4: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                  switch test: advise down until the first switch
+                  fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=0 < 3, failed_commands_in_a_row=2 > 0, failing_test_runs_in_a_row=2 > 0
+decision:       call 5: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                  switch test: advise down until the first switch
+                  fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=0 < 3, failed_commands_in_a_row=3 > 0, failing_test_runs_in_a_row=3 > 0
+decision:       call 6: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                  switch test: advise down until the first switch
+                  fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=0 < 3, failed_commands_in_a_row=4 > 0, failing_test_runs_in_a_row=3 > 0
+decision:       call 7: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                  switch test: advise down until the first switch
+                  fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=0 < 3, failing_test_runs_in_a_row=3 > 0
+decision:       call 8: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                  switch test: advise down until the first switch
+                  fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=0 < 3, failing_test_runs_in_a_row=3 > 0
+decision:       call 9: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                  switch test: advise down until the first switch
+                  fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=0 < 3, failing_test_runs_in_a_row=3 > 0
+decision:       call 10: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                  switch test: advise down until the first switch
+                  fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=0 < 3, failing_test_runs_in_a_row=3 > 0
+decision:       call 11: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                  switch test: advise down until the first switch
+                  fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=0 < 3, failing_test_runs_in_a_row=3 > 0
+decision:       call 12: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                  switch test: advise down until the first switch
+                  fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=0 < 3, failing_test_runs_in_a_row=3 > 0
+decision:       call 13: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                  switch test: advise down until the first switch
+                  fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=0 < 3, failing_test_runs_in_a_row=3 > 0
+decision:       call 14: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                  switch test: advise down until the first switch
+                  fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=0 < 3, failing_test_runs_in_a_row=3 > 0
+decision:       call 15: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                  switch test: advise down until the first switch
+                  fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=0 < 3, failing_test_runs_in_a_row=3 > 0
+decision:       call 16: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                  switch test: advise down until the first switch
+                  fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=0 < 3, failing_test_runs_in_a_row=3 > 0
+decision:       call 17: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                  switch test: advise down until the first switch
+                  fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=0 < 3, failing_test_runs_in_a_row=3 > 0
+decision:       call 18: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                  switch test: advise down until the first switch
+                  fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=0 < 3, failing_test_runs_in_a_row=3 > 0
+decision:       call 19: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                  switch test: advise down until the first switch
+                  fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=0 < 3, failing_test_runs_in_a_row=3 > 0
+decision:       call 20: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                  switch test: advise down until the first switch
+                  fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=0 < 3, failing_test_runs_in_a_row=3 > 0
+decision:       call 21: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                  switch test: advise down until the first switch
+                  fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=0 < 3, failing_test_runs_in_a_row=3 > 0
+decision:       call 22: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                  switch test: advise down until the first switch
+                  fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=0 < 3, failing_test_runs_in_a_row=3 > 0
+decision:       call 23: rule step_down_blocked | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported -
+                  switch test: advise down until the first switch
+                  fired: step_down_blocked: engine advised tier 1; progress_turns_in_a_row=0 < 3, failing_test_runs_in_a_row=3 > 0
+quota start:    env | openrouter_free start 47 (reported 47), 0 request(s), 47 left | guard below 25
+quota end:      env | openrouter_free start 47 (reported 47), 0 request(s), 47 left | guard below 25
+filled copy:    /Users/nolawi/TRP2/WEEK 1/trp2-w1-routed-harness/runs/smoke-switchtest/20261211T200324Z__Best-switchtest-flash-lite__macbre__sql-metadata-553/macbre__sql-metadata-553__eFVarzZ/agent/router/trace.filled.jsonl: 49 line(s), reward 0
+job dir: runs/smoke-switchtest/20261211T200324Z__Best-switchtest-flash-lite__macbre__sql-metadata-553

@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "task_id": "nesquena__hermes-webui-330_interface",
+  "engine": "rules",
+  "routing": "off",
+  "policy_version": 5,
+  "calls": 44,
+  "failed_attempts": 0,
+  "switches": 0,
+  "model_mix": [
+    {
+      "model": "openrouter/nvidia/nemotron-3.5-lightning:free",
+      "tier": 1,
+      "calls": 44,
+      "share": 1,
+      "prompt_tokens": 1917606,
+      "cache_read_tokens": 1818432,
+      "output_tokens": 15706,
+      "cost_usd": 0.01314211
+    }
+  ],
+  "cost_usd": {
+    "at_policy_prices": 0.01314211,
+    "unpriced_calls": 0,
+    "reported_by_pi": 0
+  },
+  "cache": {
+    "cache_read_tokens": 1818432,
+    "prompt_tokens": 1917606,
+    "hit_rate": 0.9482823896045381
+  },
+  "pinned_a": {
+    "label": "estimate",
+    "model": "google/gemini-3.5-flash-lite",
+    "cost_usd": 0.12357015999999998,
+    "method": "each call's reported tokens (input, cacheRead, cacheWrite, output) priced at this model's policy prices; a real pinned run would make different calls, so this is not a measurement",
+    "difference_usd": 0.11042804999999999
+  }
+}

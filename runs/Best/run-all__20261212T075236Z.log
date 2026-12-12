@@ -1,0 +1,388 @@
+run-all Best: 5 task(s), started 2026-12-12T07:52:36Z, log runs/Best/run-all__20261212T075236Z.log
+tasks: nesquena__hermes-webui-330_interface pyinfra-dev__pyinfra-1679_interface copier-org__copier-2646 olofk__fusesoc-776_interface sigma67__ytmusicapi-909_interface
+stop when OpenRouter has fewer than 0 free-model requests left (RUN_MIN_FREE_REQUESTS)
+
+=== [1/5] Best nesquena__hermes-webui-330_interface, 2026-12-12T07:52:36Z
+openrouter free-model requests today (UTC): used 0, limit 50, remaining 50
+  (GET https://openrouter.ai/api/v1/key, data.free_model_daily_requests; fields per https://openrouter.ai/docs/api/api-reference/api-keys/get-current-key)
+config Best | task swe-rebench/nesquena__hermes-webui-330_interface | model google/gemini-3.5-flash-lite | ROUTER_OFF=0 | engine rules | switch test 0 | pi 1.8.0 | daytona, storage 10240 MB
+ROUTER_QUOTA_REMAINING: {"openrouter_free":50}
+job: runs/Best/20261212T075237Z__Best__nesquena__hermes-webui-330_interface
+
+routed_pi: Pi starts in /testbed
+  1/1 Mean: 0.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:03:12 0:00:00
+swe-rebench/swe-rebench-leaderboard • pi • google/gemini-3.5-flash-lite
+┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓
+┃ Trials ┃ Exceptions ┃  Mean ┃
+┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩
+│      1 │          0 │ 0.000 │
+└────────┴────────────┴───────┘
+
+┏━━━━━━━━┳━━━━━━━┓
+┃ Reward ┃ Count ┃
+┡━━━━━━━━╇━━━━━━━┩
+│ 0.0    │     1 │
+└────────┴───────┘
+
+Job Info
+Total runtime: 3m 12s
+Results written to 
+runs/Best/20261212T075237Z__Best__nesquena__hermes-webui-330_interface/result.js
+on
+Inspect results by running `harbor view runs/Best`
+Share results by running `harbor upload 
+runs/Best/20261212T075237Z__Best__nesquena__hermes-webui-330_interface`
+
+
+== Best / nesquena__hermes-webui-330_interface (harbor exit 0) ==
+trial:          runs/Best/20261212T075237Z__Best__nesquena__hermes-webui-330_interface/nesquena__hermes-webui-330_inter__699pi2s
+reward:         0
+provider_error: 1
+plugin_loaded:  yes
+load_error:     no
+pace lines:     16
+engine:         rules | config /opt/trp2-router/plugin/engines.config.yaml | switch_test False
+pi retry:       {"settings_file": "/root/.pi/agent/settings.json", "found": true, "max_retries": 5, "base_delay_ms": null, "provider_max_retries": 2}
+pi cwd:         /testbed
+decision:       call 0: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 1: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 2: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 3: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 4: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 5: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 6: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 7: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 8: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 9: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 10: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 11: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 12: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 13: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 14: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 15: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 16: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 17: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported -
+quota start:    env | openrouter_free start 50 (reported 50), 0 request(s), 50 left | guard below 25
+quota end:      env | openrouter_free start 50 (reported 50), 0 request(s), 50 left | guard below 25
+filled copy:    /Users/nolawi/TRP2/WEEK 1/trp2-w1-routed-harness/runs/Best/20261212T075237Z__Best__nesquena__hermes-webui-330_interface/nesquena__hermes-webui-330_inter__699pi2s/agent/router/trace.filled.jsonl: 39 line(s), reward 0
+job dir: runs/Best/20261212T075237Z__Best__nesquena__hermes-webui-330_interface
+
+=== [2/5] Best pyinfra-dev__pyinfra-1679_interface, 2026-12-12T07:55:59Z
+openrouter free-model requests today (UTC): used 0, limit 50, remaining 50
+  (GET https://openrouter.ai/api/v1/key, data.free_model_daily_requests; fields per https://openrouter.ai/docs/api/api-reference/api-keys/get-current-key)
+config Best | task swe-rebench/pyinfra-dev__pyinfra-1679_interface | model google/gemini-3.5-flash-lite | ROUTER_OFF=0 | engine rules | switch test 0 | pi 1.8.0 | daytona, storage 10240 MB
+ROUTER_QUOTA_REMAINING: {"openrouter_free":50}
+job: runs/Best/20261212T075600Z__Best__pyinfra-dev__pyinfra-1679_interface
+
+routed_pi: Pi starts in /testbed
+  1/1 Mean: 1.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:06:58 0:00:00
+swe-rebench/swe-rebench-leaderboard • pi • google/gemini-3.5-flash-lite
+┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓
+┃ Trials ┃ Exceptions ┃  Mean ┃
+┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩
+│      1 │          0 │ 1.000 │
+└────────┴────────────┴───────┘
+
+┏━━━━━━━━┳━━━━━━━┓
+┃ Reward ┃ Count ┃
+┡━━━━━━━━╇━━━━━━━┩
+│ 1.0    │     1 │
+└────────┴───────┘
+
+Job Info
+Total runtime: 6m 58s
+Results written to 
+runs/Best/20261212T075600Z__Best__pyinfra-dev__pyinfra-1679_interface/result.jso
+n
+Inspect results by running `harbor view runs/Best`
+Share results by running `harbor upload 
+runs/Best/20261212T075600Z__Best__pyinfra-dev__pyinfra-1679_interface`
+
+
+== Best / pyinfra-dev__pyinfra-1679_interface (harbor exit 0) ==
+trial:          runs/Best/20261212T075600Z__Best__pyinfra-dev__pyinfra-1679_interface/pyinfra-dev__pyinfra-1679_interf__cntY7de
+reward:         1
+provider_error: 3
+plugin_loaded:  yes
+load_error:     no
+pace lines:     29
+engine:         rules | config /opt/trp2-router/plugin/engines.config.yaml | switch_test False
+pi retry:       {"settings_file": "/root/.pi/agent/settings.json", "found": true, "max_retries": 5, "base_delay_ms": null, "provider_max_retries": 2}
+pi cwd:         /testbed
+decision:       call 0: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 1: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 2: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 3: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 4: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 5: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 6: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 7: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 8: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 9: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 10: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 11: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 12: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 13: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 14: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 15: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 16: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 17: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 18: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 19: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 20: rule latency_over_target | engine tier 2 | google/gemini-3.5-flash-lite -> openrouter/nvidia/nemotron-3.5-lightning:free | set_model ok | reported openrouter/nvidia/nemotron-3.5-lightning:free | SWITCH reported = applied
+                  fired: latency_over_target: median of the last 5 calls on google/gemini-3.5-flash-lite is 10336 ms > target 10000 ms; cheapest allowed tier (at or above the floor): 1
+decision:       call 21: rule engine | engine tier 1 | openrouter/nvidia/nemotron-3.5-lightning:free -> openrouter/nvidia/nemotron-3.5-lightning:free | set_model not_needed | reported openrouter/nvidia/nemotron-3.5-lightning:free
+decision:       call 22: rule engine | engine tier 1 | openrouter/nvidia/nemotron-3.5-lightning:free -> openrouter/nvidia/nemotron-3.5-lightning:free | set_model not_needed | reported openrouter/nvidia/nemotron-3.5-lightning:free
+decision:       call 23: rule engine | engine tier 1 | openrouter/nvidia/nemotron-3.5-lightning:free -> openrouter/nvidia/nemotron-3.5-lightning:free | set_model not_needed | reported openrouter/nvidia/nemotron-3.5-lightning:free
+decision:       call 24: rule engine | engine tier 1 | openrouter/nvidia/nemotron-3.5-lightning:free -> openrouter/nvidia/nemotron-3.5-lightning:free | set_model not_needed | reported openrouter/nvidia/nemotron-3.5-lightning:free
+decision:       call 25: rule gemini_signature_lock | engine tier 2 | openrouter/nvidia/nemotron-3.5-lightning:free -> openrouter/nvidia/nemotron-3.5-lightning:free | set_model not_needed | reported openrouter/nvidia/nemotron-3.5-lightning:free
+                  fired: gemini_signature_lock: google/gemini-3.5-flash-lite requires thought signatures and the session holds tool calls from openrouter/nvidia/nemotron-3.5-lightning:free, which Pi sends without one (HTTP 400); a step up across providers needs a fresh-context sub-task
+decision:       call 26: rule gemini_signature_lock | engine tier 2 | openrouter/nvidia/nemotron-3.5-lightning:free -> openrouter/nvidia/nemotron-3.5-lightning:free | set_model not_needed | reported openrouter/nvidia/nemotron-3.5-lightning:free
+                  fired: gemini_signature_lock: google/gemini-3.5-flash-lite requires thought signatures and the session holds tool calls from openrouter/nvidia/nemotron-3.5-lightning:free, which Pi sends without one (HTTP 400); a step up across providers needs a fresh-context sub-task
+decision:       call 27: rule gemini_signature_lock | engine tier 2 | openrouter/nvidia/nemotron-3.5-lightning:free -> openrouter/nvidia/nemotron-3.5-lightning:free | set_model not_needed | reported openrouter/nvidia/nemotron-3.5-lightning:free
+                  fired: gemini_signature_lock: google/gemini-3.5-flash-lite requires thought signatures and the session holds tool calls from openrouter/nvidia/nemotron-3.5-lightning:free, which Pi sends without one (HTTP 400); a step up across providers needs a fresh-context sub-task
+decision:       call 28: rule gemini_signature_lock | engine tier 2 | openrouter/nvidia/nemotron-3.5-lightning:free -> openrouter/nvidia/nemotron-3.5-lightning:free | set_model not_needed | reported openrouter/nvidia/nemotron-3.5-lightning:free
+                  fired: gemini_signature_lock: google/gemini-3.5-flash-lite requires thought signatures and the session holds tool calls from openrouter/nvidia/nemotron-3.5-lightning:free, which Pi sends without one (HTTP 400); a step up across providers needs a fresh-context sub-task
+decision:       call 29: rule gemini_signature_lock | engine tier 2 | openrouter/nvidia/nemotron-3.5-lightning:free -> openrouter/nvidia/nemotron-3.5-lightning:free | set_model not_needed | reported openrouter/nvidia/nemotron-3.5-lightning:free
+                  fired: gemini_signature_lock: google/gemini-3.5-flash-lite requires thought signatures and the session holds tool calls from openrouter/nvidia/nemotron-3.5-lightning:free, which Pi sends without one (HTTP 400); a step up across providers needs a fresh-context sub-task
+decision:       call 30: rule gemini_signature_lock | engine tier 2 | openrouter/nvidia/nemotron-3.5-lightning:free -> openrouter/nvidia/nemotron-3.5-lightning:free | set_model not_needed | reported openrouter/nvidia/nemotron-3.5-lightning:free
+                  fired: gemini_signature_lock: google/gemini-3.5-flash-lite requires thought signatures and the session holds tool calls from openrouter/nvidia/nemotron-3.5-lightning:free, which Pi sends without one (HTTP 400); a step up across providers needs a fresh-context sub-task
+decision:       call 31: rule gemini_signature_lock | engine tier 2 | openrouter/nvidia/nemotron-3.5-lightning:free -> openrouter/nvidia/nemotron-3.5-lightning:free | set_model not_needed | reported openrouter/nvidia/nemotron-3.5-lightning:free
+                  fired: gemini_signature_lock: google/gemini-3.5-flash-lite requires thought signatures and the session holds tool calls from openrouter/nvidia/nemotron-3.5-lightning:free, which Pi sends without one (HTTP 400); a step up across providers needs a fresh-context sub-task
+decision:       call 32: rule gemini_signature_lock | engine tier 2 | openrouter/nvidia/nemotron-3.5-lightning:free -> openrouter/nvidia/nemotron-3.5-lightning:free | set_model not_needed | reported openrouter/nvidia/nemotron-3.5-lightning:free
+                  fired: gemini_signature_lock: google/gemini-3.5-flash-lite requires thought signatures and the session holds tool calls from openrouter/nvidia/nemotron-3.5-lightning:free, which Pi sends without one (HTTP 400); a step up across providers needs a fresh-context sub-task
+decision:       call 33: rule gemini_signature_lock | engine tier 2 | openrouter/nvidia/nemotron-3.5-lightning:free -> openrouter/nvidia/nemotron-3.5-lightning:free | set_model not_needed | reported openrouter/nvidia/nemotron-3.5-lightning:free
+                  fired: gemini_signature_lock: google/gemini-3.5-flash-lite requires thought signatures and the session holds tool calls from openrouter/nvidia/nemotron-3.5-lightning:free, which Pi sends without one (HTTP 400); a step up across providers needs a fresh-context sub-task
+decision:       call 34: rule gemini_signature_lock | engine tier 2 | openrouter/nvidia/nemotron-3.5-lightning:free -> openrouter/nvidia/nemotron-3.5-lightning:free | set_model not_needed | reported openrouter/nvidia/nemotron-3.5-lightning:free
+                  fired: gemini_signature_lock: google/gemini-3.5-flash-lite requires thought signatures and the session holds tool calls from openrouter/nvidia/nemotron-3.5-lightning:free, which Pi sends without one (HTTP 400); a step up across providers needs a fresh-context sub-task
+decision:       call 35: rule engine | engine tier 1 | openrouter/nvidia/nemotron-3.5-lightning:free -> openrouter/nvidia/nemotron-3.5-lightning:free | set_model not_needed | reported openrouter/nvidia/nemotron-3.5-lightning:free
+decision:       call 36: rule engine | engine tier 1 | openrouter/nvidia/nemotron-3.5-lightning:free -> openrouter/nvidia/nemotron-3.5-lightning:free | set_model not_needed | reported openrouter/nvidia/nemotron-3.5-lightning:free
+decision:       call 37: rule engine | engine tier 1 | openrouter/nvidia/nemotron-3.5-lightning:free -> openrouter/nvidia/nemotron-3.5-lightning:free | set_model not_needed | reported openrouter/nvidia/nemotron-3.5-lightning:free
+decision:       call 38: rule engine | engine tier 1 | openrouter/nvidia/nemotron-3.5-lightning:free -> openrouter/nvidia/nemotron-3.5-lightning:free | set_model not_needed | reported openrouter/nvidia/nemotron-3.5-lightning:free
+decision:       call 39: rule engine | engine tier 1 | openrouter/nvidia/nemotron-3.5-lightning:free -> openrouter/nvidia/nemotron-3.5-lightning:free | set_model not_needed | reported openrouter/nvidia/nemotron-3.5-lightning:free
+decision:       call 40: rule gemini_signature_lock | engine tier 2 | openrouter/nvidia/nemotron-3.5-lightning:free -> openrouter/nvidia/nemotron-3.5-lightning:free | set_model not_needed | reported openrouter/nvidia/nemotron-3.5-lightning:free
+                  fired: gemini_signature_lock: google/gemini-3.5-flash-lite requires thought signatures and the session holds tool calls from openrouter/nvidia/nemotron-3.5-lightning:free, which Pi sends without one (HTTP 400); a step up across providers needs a fresh-context sub-task
+decision:       call 41: rule gemini_signature_lock | engine tier 2 | openrouter/nvidia/nemotron-3.5-lightning:free -> openrouter/nvidia/nemotron-3.5-lightning:free | set_model not_needed | reported openrouter/nvidia/nemotron-3.5-lightning:free
+                  fired: gemini_signature_lock: google/gemini-3.5-flash-lite requires thought signatures and the session holds tool calls from openrouter/nvidia/nemotron-3.5-lightning:free, which Pi sends without one (HTTP 400); a step up across providers needs a fresh-context sub-task
+decision:       call 42: rule gemini_signature_lock | engine tier 2 | openrouter/nvidia/nemotron-3.5-lightning:free -> openrouter/nvidia/nemotron-3.5-lightning:free | set_model not_needed | reported openrouter/nvidia/nemotron-3.5-lightning:free
+                  fired: gemini_signature_lock: google/gemini-3.5-flash-lite requires thought signatures and the session holds tool calls from openrouter/nvidia/nemotron-3.5-lightning:free, which Pi sends without one (HTTP 400); a step up across providers needs a fresh-context sub-task
+decision:       call 43: rule gemini_signature_lock | engine tier 2 | openrouter/nvidia/nemotron-3.5-lightning:free -> openrouter/nvidia/nemotron-3.5-lightning:free | set_model not_needed | reported openrouter/nvidia/nemotron-3.5-lightning:free
+                  fired: gemini_signature_lock: google/gemini-3.5-flash-lite requires thought signatures and the session holds tool calls from openrouter/nvidia/nemotron-3.5-lightning:free, which Pi sends without one (HTTP 400); a step up across providers needs a fresh-context sub-task
+decision:       call 44: rule gemini_signature_lock | engine tier 2 | openrouter/nvidia/nemotron-3.5-lightning:free -> openrouter/nvidia/nemotron-3.5-lightning:free | set_model not_needed | reported openrouter/nvidia/nemotron-3.5-lightning:free
+                  fired: gemini_signature_lock: google/gemini-3.5-flash-lite requires thought signatures and the session holds tool calls from openrouter/nvidia/nemotron-3.5-lightning:free, which Pi sends without one (HTTP 400); a step up across providers needs a fresh-context sub-task
+decision:       call 45: rule gemini_signature_lock | engine tier 2 | openrouter/nvidia/nemotron-3.5-lightning:free -> openrouter/nvidia/nemotron-3.5-lightning:free | set_model not_needed | reported openrouter/nvidia/nemotron-3.5-lightning:free
+                  fired: gemini_signature_lock: google/gemini-3.5-flash-lite requires thought signatures and the session holds tool calls from openrouter/nvidia/nemotron-3.5-lightning:free, which Pi sends without one (HTTP 400); a step up across providers needs a fresh-context sub-task
+decision:       call 46: rule gemini_signature_lock | engine tier 2 | openrouter/nvidia/nemotron-3.5-lightning:free -> openrouter/nvidia/nemotron-3.5-lightning:free | set_model not_needed | reported -
+                  fired: gemini_signature_lock: google/gemini-3.5-flash-lite requires thought signatures and the session holds tool calls from openrouter/nvidia/nemotron-3.5-lightning:free, which Pi sends without one (HTTP 400); a step up across providers needs a fresh-context sub-task
+quota start:    env | openrouter_free start 50 (reported 50), 0 request(s), 50 left | guard below 25
+quota end:      env | openrouter_free start 50 (reported 50), 26 request(s), 24 left | guard below 25
+filled copy:    /Users/nolawi/TRP2/WEEK 1/trp2-w1-routed-harness/runs/Best/20261212T075600Z__Best__pyinfra-dev__pyinfra-1679_interface/pyinfra-dev__pyinfra-1679_interf__cntY7de/agent/router/trace.filled.jsonl: 83 line(s), reward 1
+job dir: runs/Best/20261212T075600Z__Best__pyinfra-dev__pyinfra-1679_interface
+
+=== [3/5] Best copier-org__copier-2646, 2026-12-12T08:03:32Z
+openrouter free-model requests today (UTC): used 26, limit 50, remaining 24
+  (GET https://openrouter.ai/api/v1/key, data.free_model_daily_requests; fields per https://openrouter.ai/docs/api/api-reference/api-keys/get-current-key)
+config Best | task swe-rebench/copier-org__copier-2646 | model google/gemini-3.5-flash-lite | ROUTER_OFF=0 | engine rules | switch test 0 | pi 1.8.0 | daytona, storage 10240 MB
+ROUTER_QUOTA_REMAINING: {"openrouter_free":24}
+job: runs/Best/20261212T080332Z__Best__copier-org__copier-2646
+
+routed_pi: Pi starts in /testbed
+  1/1 Mean: 0.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:08:12 0:00:00
+swe-rebench/swe-rebench-leaderboard • pi • google/gemini-3.5-flash-lite
+┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓
+┃ Trials ┃ Exceptions ┃  Mean ┃
+┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩
+│      1 │          0 │ 0.000 │
+└────────┴────────────┴───────┘
+
+┏━━━━━━━━┳━━━━━━━┓
+┃ Reward ┃ Count ┃
+┡━━━━━━━━╇━━━━━━━┩
+│ 0.0    │     1 │
+└────────┴───────┘
+
+Job Info
+Total runtime: 8m 12s
+Results written to 
+runs/Best/20261212T080332Z__Best__copier-org__copier-2646/result.json
+Inspect results by running `harbor view runs/Best`
+Share results by running `harbor upload 
+runs/Best/20261212T080332Z__Best__copier-org__copier-2646`
+
+
+== Best / copier-org__copier-2646 (harbor exit 0) ==
+trial:          runs/Best/20261212T080332Z__Best__copier-org__copier-2646/copier-org__copier-2646__PFzerwd
+reward:         0
+provider_error: 1
+plugin_loaded:  yes
+load_error:     no
+pace lines:     16
+engine:         rules | config /opt/trp2-router/plugin/engines.config.yaml | switch_test False
+pi retry:       {"settings_file": "/root/.pi/agent/settings.json", "found": true, "max_retries": 5, "base_delay_ms": null, "provider_max_retries": 2}
+pi cwd:         /testbed
+decision:       call 0: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 1: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 2: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 3: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 4: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 5: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 6: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 7: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 8: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 9: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 10: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 11: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 12: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 13: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 14: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 15: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 16: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 17: rule quota_guard | engine tier 1 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+                  fired: step_down: engine advised tier 1; at most one tier down per decision; quota_guard: openrouter/nvidia/nemotron-3.5-lightning:free counts toward daily quota group openrouter_free, which has 24 request(s) left today < quota_guard_min_remaining 25; step down refused
+decision:       call 18: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 19: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 20: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 21: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 22: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported -
+quota start:    env | openrouter_free start 24 (reported 24), 0 request(s), 24 left | guard below 25
+quota end:      env | openrouter_free start 24 (reported 24), 0 request(s), 24 left | guard below 25
+filled copy:    /Users/nolawi/TRP2/WEEK 1/trp2-w1-routed-harness/runs/Best/20261212T080332Z__Best__copier-org__copier-2646/copier-org__copier-2646__PFzerwd/agent/router/trace.filled.jsonl: 44 line(s), reward 0
+job dir: runs/Best/20261212T080332Z__Best__copier-org__copier-2646
+
+=== [4/5] Best olofk__fusesoc-776_interface, 2026-12-12T08:12:19Z
+openrouter free-model requests today (UTC): used 26, limit 50, remaining 24
+  (GET https://openrouter.ai/api/v1/key, data.free_model_daily_requests; fields per https://openrouter.ai/docs/api/api-reference/api-keys/get-current-key)
+config Best | task swe-rebench/olofk__fusesoc-776_interface | model google/gemini-3.5-flash-lite | ROUTER_OFF=0 | engine rules | switch test 0 | pi 1.8.0 | daytona, storage 10240 MB
+ROUTER_QUOTA_REMAINING: {"openrouter_free":24}
+job: runs/Best/20261212T081220Z__Best__olofk__fusesoc-776_interface
+
+routed_pi: Pi starts in /testbed
+  1/1 Mean: 0.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:02:48 0:00:00
+swe-rebench/swe-rebench-leaderboard • pi • google/gemini-3.5-flash-lite
+┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓
+┃ Trials ┃ Exceptions ┃  Mean ┃
+┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩
+│      1 │          0 │ 0.000 │
+└────────┴────────────┴───────┘
+
+┏━━━━━━━━┳━━━━━━━┓
+┃ Reward ┃ Count ┃
+┡━━━━━━━━╇━━━━━━━┩
+│ 0.0    │     1 │
+└────────┴───────┘
+
+Job Info
+Total runtime: 2m 48s
+Results written to 
+runs/Best/20261212T081220Z__Best__olofk__fusesoc-776_interface/result.json
+Inspect results by running `harbor view runs/Best`
+Share results by running `harbor upload 
+runs/Best/20261212T081220Z__Best__olofk__fusesoc-776_interface`
+
+
+== Best / olofk__fusesoc-776_interface (harbor exit 0) ==
+trial:          runs/Best/20261212T081220Z__Best__olofk__fusesoc-776_interface/olofk__fusesoc-776_interface__KdkhkeN
+reward:         0
+provider_error: 2
+plugin_loaded:  yes
+load_error:     no
+pace lines:     14
+engine:         rules | config /opt/trp2-router/plugin/engines.config.yaml | switch_test False
+pi retry:       {"settings_file": "/root/.pi/agent/settings.json", "found": true, "max_retries": 5, "base_delay_ms": null, "provider_max_retries": 2}
+pi cwd:         /testbed
+decision:       call 0: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 1: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 2: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 3: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 4: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 5: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 6: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 7: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 8: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 9: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 10: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 11: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 12: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 13: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 14: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 15: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 16: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported -
+quota start:    env | openrouter_free start 24 (reported 24), 0 request(s), 24 left | guard below 25
+quota end:      env | openrouter_free start 24 (reported 24), 0 request(s), 24 left | guard below 25
+filled copy:    /Users/nolawi/TRP2/WEEK 1/trp2-w1-routed-harness/runs/Best/20261212T081220Z__Best__olofk__fusesoc-776_interface/olofk__fusesoc-776_interface__KdkhkeN/agent/router/trace.filled.jsonl: 37 line(s), reward 0
+job dir: runs/Best/20261212T081220Z__Best__olofk__fusesoc-776_interface
+
+=== [5/5] Best sigma67__ytmusicapi-909_interface, 2026-12-12T08:15:22Z
+openrouter free-model requests today (UTC): used 26, limit 50, remaining 24
+  (GET https://openrouter.ai/api/v1/key, data.free_model_daily_requests; fields per https://openrouter.ai/docs/api/api-reference/api-keys/get-current-key)
+config Best | task swe-rebench/sigma67__ytmusicapi-909_interface | model google/gemini-3.5-flash-lite | ROUTER_OFF=0 | engine rules | switch test 0 | pi 1.8.0 | daytona, storage 10240 MB
+ROUTER_QUOTA_REMAINING: {"openrouter_free":24}
+job: runs/Best/20261212T081522Z__Best__sigma67__ytmusicapi-909_interface
+
+routed_pi: Pi starts in /testbed
+  1/1 Mean: 0.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:05:19 0:00:00
+swe-rebench/swe-rebench-leaderboard • pi • google/gemini-3.5-flash-lite
+┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓
+┃ Trials ┃ Exceptions ┃  Mean ┃
+┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩
+│      1 │          0 │ 0.000 │
+└────────┴────────────┴───────┘
+
+┏━━━━━━━━┳━━━━━━━┓
+┃ Reward ┃ Count ┃
+┡━━━━━━━━╇━━━━━━━┩
+│ 0.0    │     1 │
+└────────┴───────┘
+
+Job Info
+Total runtime: 5m 19s
+Results written to 
+runs/Best/20261212T081522Z__Best__sigma67__ytmusicapi-909_interface/result.json
+Inspect results by running `harbor view runs/Best`
+Share results by running `harbor upload 
+runs/Best/20261212T081522Z__Best__sigma67__ytmusicapi-909_interface`
+
+
+== Best / sigma67__ytmusicapi-909_interface (harbor exit 0) ==
+trial:          runs/Best/20261212T081522Z__Best__sigma67__ytmusicapi-909_interface/sigma67__ytmusicapi-909_interfac__MnuZ7Bf
+reward:         0
+provider_error: 1
+plugin_loaded:  yes
+load_error:     no
+pace lines:     16
+engine:         rules | config /opt/trp2-router/plugin/engines.config.yaml | switch_test False
+pi retry:       {"settings_file": "/root/.pi/agent/settings.json", "found": true, "max_retries": 5, "base_delay_ms": null, "provider_max_retries": 2}
+pi cwd:         /testbed
+decision:       call 0: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 1: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 2: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 3: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 4: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 5: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 6: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 7: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 8: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 9: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 10: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 11: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 12: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 13: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 14: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 15: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 16: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 17: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported google/gemini-3.5-flash-lite
+decision:       call 18: rule engine | engine tier 2 | google/gemini-3.5-flash-lite -> google/gemini-3.5-flash-lite | set_model not_needed | reported -
+quota start:    env | openrouter_free start 24 (reported 24), 0 request(s), 24 left | guard below 25
+quota end:      env | openrouter_free start 24 (reported 24), 0 request(s), 24 left | guard below 25
+filled copy:    /Users/nolawi/TRP2/WEEK 1/trp2-w1-routed-harness/runs/Best/20261212T081522Z__Best__sigma67__ytmusicapi-909_interface/sigma67__ytmusicapi-909_interfac__MnuZ7Bf/agent/router/trace.filled.jsonl: 40 line(s), reward 0
+job dir: runs/Best/20261212T081522Z__Best__sigma67__ytmusicapi-909_interface
+
+
+== run-all summary: Best, 5 task(s), finished 2026-12-12T08:21:05Z
+task                                   exit  reward       provider_errors  plugin_loaded            trial
+nesquena__hermes-webui-330_interface   0     0            1                yes, cwd /testbed        runs/Best/20261212T075237Z__Best__nesquena__hermes-webui-330_interface/nesquena__hermes-webui-330_inter__699pi2s
+pyinfra-dev__pyinfra-1679_interface    0     1            3                yes, cwd /testbed        runs/Best/20261212T075600Z__Best__pyinfra-dev__pyinfra-1679_interface/pyinfra-dev__pyinfra-1679_interf__cntY7de
+copier-org__copier-2646                0     0            1                yes, cwd /testbed        runs/Best/20261212T080332Z__Best__copier-org__copier-2646/copier-org__copier-2646__PFzerwd
+olofk__fusesoc-776_interface           0     0            2                yes, cwd /testbed        runs/Best/20261212T081220Z__Best__olofk__fusesoc-776_interface/olofk__fusesoc-776_interface__KdkhkeN
+sigma67__ytmusicapi-909_interface      0     0            1                yes, cwd /testbed        runs/Best/20261212T081522Z__Best__sigma67__ytmusicapi-909_interface/sigma67__ytmusicapi-909_interfac__MnuZ7Bf
+log: runs/Best/run-all__20261212T075236Z.log

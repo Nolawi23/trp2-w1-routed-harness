@@ -188,7 +188,9 @@ Each gap names its evidence. Line numbers refer to the working tree on 11 Dec 20
       - The 400 text is in the trace: "Function call is missing a thought_signature in functionCall parts" (`…/agent/router/trace.jsonl` line 7; also `…/agent/pi.txt` lines 32-35).
       - Google documents the requirement in "Thought signatures" (https://aistudio.google.com/docs/thought-signatures.md?generate-content=true, read 11 Dec 2026).
       - Counted in FAILURES.md as PREDICTIONS.md row C, outcome 1.
-    - Until a switch succeeds in a real run, DESIGN.md §4 (history carried across a switch) and §6 (the change takes effect at the next call) stay TO VERIFY, and CLAIMS.md #6 stays medium.
+    - The second switch test (night of 11 Dec, started on Flash-Lite, policy version 5) made no switch: all 24 decisions were `step_down_blocked`, because `progress_turns_in_a_row` never passed 1 (it needs 3). It then ended on Google's token-per-minute 429 (#31). Evidence: `evidence/smoke/20261211T200324Z__Best-switchtest-flash-lite__macbre__sql-metadata-553/macbre__sql-metadata-553__eFVarzZ/agent/router/trace.jsonl`.
+    - What the 21:51 run does show (Requirement 9): after `set_model` returned "ok", the very next request went to Google, and Google answered it. So a model change takes effect at the next call (DESIGN.md §6). What is still missing is a successful answer from the new model.
+    - Until a switch succeeds in a real run, DESIGN.md §4 (history carried across a switch) stays TO VERIFY.
     - Evidence: `evidence/smoke/20261211T185149Z__Best-switchtest-lightning__macbre__sql-metadata-553/macbre__sql-metadata-553__KqNeYuw/agent/router/trace.jsonl` lines 7-9; `evidence/smoke/20261211T185149Z__Best-switchtest-lightning__macbre__sql-metadata-553/macbre__sql-metadata-553__KqNeYuw/agent/pi/sessions/*.jsonl`.
 
 ## Routing across providers
@@ -237,3 +239,14 @@ Each gap names its evidence. Line numbers refer to the working tree on 11 Dec 20
       - Flash-Lite's own daily cap (500, AI Studio, not in the repo) isn't guarded.
     - Tests: `plugin/test/quota.test.ts` (22 tests: policy keys, parsing, counting, the rule, and the router run, including the guard seeing the session's own requests).
     - Not yet seen in a real run.
+
+## Limits met in the held-out runs
+
+31. **Flash-Lite's free tier allows 250,000 input tokens a minute, and the plugin doesn't pace tokens. Every Flash-Lite run so far ended on this limit.**
+    - Observed in the night run of 11 Dec: all five A runs and the switch test ended on HTTP 429, quotaId `GenerateContentInputTokensPerModelPerMinute-FreeTier`, `limit: 250000`, after 14–23 successful calls. Pi doesn't retry it (one `provider_error` per trace, no `auto_retry_start`), so the run ends there and the verifier scores whatever state the code is in. Harbor shows `exception_info` null, as for a wrong fix (#4).
+    - **A's rewards are capped by this limit**, and so are those of any Best run that stays on Flash-Lite long enough. Best's first task (hermes-webui, 12 Dec) also ended on it, after 17 calls (`runs/Best/20261212T075237Z__Best__nesquena__hermes-webui-330_interface/nesquena__hermes-webui-330_inter__699pi2s/agent/router/trace.jsonl` line 36).
+    - The pacer only spaces requests (12 a minute on Flash-Lite, `plugin/src/pacer.ts:18-22`). The token limit was recorded in `notes/model-facts.md:41` (250K TPM, from an AI Studio screenshot: **not independently verifiable**) but was not used.
+    - The held-out prompts grew to 43,084–64,998 tokens. The calls started in the 60 s before each 429 sent 217,633–426,144 prompt tokens, or 28,312–80,018 without the cached ones. **Inference:** cached tokens count toward the limit (or Pi's cached figures are wrong, #14). Google's counting window isn't in our sources.
+    - Decision (author, 12 Dec): Best runs under the same conditions as A and B (policy version 5, unchanged), and the cutoff is disclosed here and in RESULTS.md, rather than changing the plugin between configs.
+    - Not done: a token-aware pacer (wait until the last minute's prompt tokens plus the next prompt's estimate fit under the limit), or retrying the 429 after Google's "Please retry in N s".
+    - Evidence: `runs/A/<stamp>__A__<task>/<trial>/agent/router/trace.jsonl` (`provider_error` lines: hermes-webui 40, pyinfra 37, copier 41, fusesoc 24, ytmusicapi 32), `…/agent/pi.txt`; `evidence/smoke/20261211T200324Z__Best-switchtest-flash-lite__macbre__sql-metadata-553/macbre__sql-metadata-553__eFVarzZ/agent/router/trace.jsonl` line 46; `notes/LOG.md` (11 Dec 23:06–23:37); FAILURES.md.

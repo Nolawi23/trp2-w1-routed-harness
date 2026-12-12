@@ -1,0 +1,8 @@
+Task nesquena__hermes-webui-330_interface: engine rules, routing off, policy v5
+Calls: 19 (1 failed attempt(s), 0 switch(es))
+Model mix:
+  google/gemini-3.5-flash-lite (tier 2): 19 call(s), 100.0%, $0.0550
+Cost at policy prices: $0.0550 (Pi reported $0.0550)
+Cache hit rate: 73.4% (cacheRead / prompt tokens = 306478 / 417266)
+Pinned to google/gemini-3.5-flash-lite (estimate): $0.0550, routing saved $0.0000
+  method: each call's reported tokens (input, cacheRead, cacheWrite, output) priced at this model's policy prices; a real pinned run would make different calls, so this is not a measurement

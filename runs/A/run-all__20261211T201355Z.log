@@ -1,0 +1,242 @@
+run-all A: 5 task(s), started 2026-12-11T20:13:55Z, log runs/A/run-all__20261211T201355Z.log
+tasks: nesquena__hermes-webui-330_interface pyinfra-dev__pyinfra-1679_interface copier-org__copier-2646 olofk__fusesoc-776_interface sigma67__ytmusicapi-909_interface
+
+=== [1/5] A nesquena__hermes-webui-330_interface, 2026-12-11T20:13:55Z
+config A | task swe-rebench/nesquena__hermes-webui-330_interface | model google/gemini-3.5-flash-lite | ROUTER_OFF=1 | engine rules | switch test 0 | pi 1.8.0 | daytona, storage 10240 MB
+ROUTER_QUOTA_REMAINING: not passed (the plugin treats it as 0: no step down into Lightning)
+job: runs/A/20261211T201355Z__A__nesquena__hermes-webui-330_interface
+
+routed_pi: Pi starts in /testbed
+  1/1 Mean: 0.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:02:41 0:00:00
+swe-rebench/swe-rebench-leaderboard • pi • google/gemini-3.5-flash-lite
+┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓
+┃ Trials ┃ Exceptions ┃  Mean ┃
+┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩
+│      1 │          0 │ 0.000 │
+└────────┴────────────┴───────┘
+
+┏━━━━━━━━┳━━━━━━━┓
+┃ Reward ┃ Count ┃
+┡━━━━━━━━╇━━━━━━━┩
+│ 0.0    │     1 │
+└────────┴───────┘
+
+Job Info
+Total runtime: 2m 41s
+Results written to 
+runs/A/20261211T201355Z__A__nesquena__hermes-webui-330_interface/result.json
+Inspect results by running `harbor view runs/A`
+Share results by running `harbor upload 
+runs/A/20261211T201355Z__A__nesquena__hermes-webui-330_interface`
+
+
+== A / nesquena__hermes-webui-330_interface (harbor exit 0) ==
+trial:          runs/A/20261211T201355Z__A__nesquena__hermes-webui-330_interface/nesquena__hermes-webui-330_inter__Zkq4EvW
+reward:         0
+provider_error: 1
+plugin_loaded:  yes
+load_error:     no
+pace lines:     17
+engine:         rules | config /opt/trp2-router/plugin/engines.config.yaml | switch_test False
+pi retry:       {"settings_file": "/root/.pi/agent/settings.json", "found": true, "max_retries": 5, "base_delay_ms": null, "provider_max_retries": 2}
+pi cwd:         /testbed
+quota start:    missing | openrouter_free start 0 (reported None), 0 request(s), 0 left | guard below 25
+                  problem: ROUTER_QUOTA_REMAINING is not set; every daily_quota group starts at 0 (no step down into it)
+quota end:      missing | openrouter_free start 0 (reported None), 0 request(s), 0 left | guard below 25
+                  problem: ROUTER_QUOTA_REMAINING is not set; every daily_quota group starts at 0 (no step down into it)
+filled copy:    /Users/nolawi/TRP2/WEEK 1/trp2-w1-routed-harness/runs/A/20261211T201355Z__A__nesquena__hermes-webui-330_interface/nesquena__hermes-webui-330_inter__Zkq4EvW/agent/router/trace.filled.jsonl: 42 line(s), reward 0
+job dir: runs/A/20261211T201355Z__A__nesquena__hermes-webui-330_interface
+
+=== [2/5] A pyinfra-dev__pyinfra-1679_interface, 2026-12-11T20:17:14Z
+config A | task swe-rebench/pyinfra-dev__pyinfra-1679_interface | model google/gemini-3.5-flash-lite | ROUTER_OFF=1 | engine rules | switch test 0 | pi 1.8.0 | daytona, storage 10240 MB
+ROUTER_QUOTA_REMAINING: not passed (the plugin treats it as 0: no step down into Lightning)
+job: runs/A/20261211T201714Z__A__pyinfra-dev__pyinfra-1679_interface
+
+routed_pi: Pi starts in /testbed
+  1/1 Mean: 1.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:04:10 0:00:00
+swe-rebench/swe-rebench-leaderboard • pi • google/gemini-3.5-flash-lite
+┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓
+┃ Trials ┃ Exceptions ┃  Mean ┃
+┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩
+│      1 │          0 │ 1.000 │
+└────────┴────────────┴───────┘
+
+┏━━━━━━━━┳━━━━━━━┓
+┃ Reward ┃ Count ┃
+┡━━━━━━━━╇━━━━━━━┩
+│ 1.0    │     1 │
+└────────┴───────┘
+
+Job Info
+Total runtime: 4m 10s
+Results written to 
+runs/A/20261211T201714Z__A__pyinfra-dev__pyinfra-1679_interface/result.json
+Inspect results by running `harbor view runs/A`
+Share results by running `harbor upload 
+runs/A/20261211T201714Z__A__pyinfra-dev__pyinfra-1679_interface`
+
+
+== A / pyinfra-dev__pyinfra-1679_interface (harbor exit 0) ==
+trial:          runs/A/20261211T201714Z__A__pyinfra-dev__pyinfra-1679_interface/pyinfra-dev__pyinfra-1679_interf__UJKqZMC
+reward:         1
+provider_error: 1
+plugin_loaded:  yes
+load_error:     no
+pace lines:     12
+engine:         rules | config /opt/trp2-router/plugin/engines.config.yaml | switch_test False
+pi retry:       {"settings_file": "/root/.pi/agent/settings.json", "found": true, "max_retries": 5, "base_delay_ms": null, "provider_max_retries": 2}
+pi cwd:         /testbed
+quota start:    missing | openrouter_free start 0 (reported None), 0 request(s), 0 left | guard below 25
+                  problem: ROUTER_QUOTA_REMAINING is not set; every daily_quota group starts at 0 (no step down into it)
+quota end:      missing | openrouter_free start 0 (reported None), 0 request(s), 0 left | guard below 25
+                  problem: ROUTER_QUOTA_REMAINING is not set; every daily_quota group starts at 0 (no step down into it)
+filled copy:    /Users/nolawi/TRP2/WEEK 1/trp2-w1-routed-harness/runs/A/20261211T201714Z__A__pyinfra-dev__pyinfra-1679_interface/pyinfra-dev__pyinfra-1679_interf__UJKqZMC/agent/router/trace.filled.jsonl: 39 line(s), reward 1
+job dir: runs/A/20261211T201714Z__A__pyinfra-dev__pyinfra-1679_interface
+
+=== [3/5] A copier-org__copier-2646, 2026-12-11T20:21:52Z
+config A | task swe-rebench/copier-org__copier-2646 | model google/gemini-3.5-flash-lite | ROUTER_OFF=1 | engine rules | switch test 0 | pi 1.8.0 | daytona, storage 10240 MB
+ROUTER_QUOTA_REMAINING: not passed (the plugin treats it as 0: no step down into Lightning)
+job: runs/A/20261211T202152Z__A__copier-org__copier-2646
+
+routed_pi: Pi starts in /testbed
+  1/1 Mean: 0.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:07:48 0:00:00
+swe-rebench/swe-rebench-leaderboard • pi • google/gemini-3.5-flash-lite
+┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓
+┃ Trials ┃ Exceptions ┃  Mean ┃
+┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩
+│      1 │          0 │ 0.000 │
+└────────┴────────────┴───────┘
+
+┏━━━━━━━━┳━━━━━━━┓
+┃ Reward ┃ Count ┃
+┡━━━━━━━━╇━━━━━━━┩
+│ 0.0    │     1 │
+└────────┴───────┘
+
+Job Info
+Total runtime: 7m 48s
+Results written to 
+runs/A/20261211T202152Z__A__copier-org__copier-2646/result.json
+Inspect results by running `harbor view runs/A`
+Share results by running `harbor upload 
+runs/A/20261211T202152Z__A__copier-org__copier-2646`
+
+
+== A / copier-org__copier-2646 (harbor exit 0) ==
+trial:          runs/A/20261211T202152Z__A__copier-org__copier-2646/copier-org__copier-2646__qwLmHmu
+reward:         0
+provider_error: 1
+plugin_loaded:  yes
+load_error:     no
+pace lines:     14
+engine:         rules | config /opt/trp2-router/plugin/engines.config.yaml | switch_test False
+pi retry:       {"settings_file": "/root/.pi/agent/settings.json", "found": true, "max_retries": 5, "base_delay_ms": null, "provider_max_retries": 2}
+pi cwd:         /testbed
+quota start:    missing | openrouter_free start 0 (reported None), 0 request(s), 0 left | guard below 25
+                  problem: ROUTER_QUOTA_REMAINING is not set; every daily_quota group starts at 0 (no step down into it)
+quota end:      missing | openrouter_free start 0 (reported None), 0 request(s), 0 left | guard below 25
+                  problem: ROUTER_QUOTA_REMAINING is not set; every daily_quota group starts at 0 (no step down into it)
+filled copy:    /Users/nolawi/TRP2/WEEK 1/trp2-w1-routed-harness/runs/A/20261211T202152Z__A__copier-org__copier-2646/copier-org__copier-2646__qwLmHmu/agent/router/trace.filled.jsonl: 43 line(s), reward 0
+job dir: runs/A/20261211T202152Z__A__copier-org__copier-2646
+
+=== [4/5] A olofk__fusesoc-776_interface, 2026-12-11T20:30:17Z
+config A | task swe-rebench/olofk__fusesoc-776_interface | model google/gemini-3.5-flash-lite | ROUTER_OFF=1 | engine rules | switch test 0 | pi 1.8.0 | daytona, storage 10240 MB
+ROUTER_QUOTA_REMAINING: not passed (the plugin treats it as 0: no step down into Lightning)
+job: runs/A/20261211T203017Z__A__olofk__fusesoc-776_interface
+
+routed_pi: Pi starts in /testbed
+  1/1 Mean: 0.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:03:46 0:00:00
+swe-rebench/swe-rebench-leaderboard • pi • google/gemini-3.5-flash-lite
+┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓
+┃ Trials ┃ Exceptions ┃  Mean ┃
+┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩
+│      1 │          0 │ 0.000 │
+└────────┴────────────┴───────┘
+
+┏━━━━━━━━┳━━━━━━━┓
+┃ Reward ┃ Count ┃
+┡━━━━━━━━╇━━━━━━━┩
+│ 0.0    │     1 │
+└────────┴───────┘
+
+Job Info
+Total runtime: 3m 46s
+Results written to 
+runs/A/20261211T203017Z__A__olofk__fusesoc-776_interface/result.json
+Inspect results by running `harbor view runs/A`
+Share results by running `harbor upload 
+runs/A/20261211T203017Z__A__olofk__fusesoc-776_interface`
+
+
+== A / olofk__fusesoc-776_interface (harbor exit 0) ==
+trial:          runs/A/20261211T203017Z__A__olofk__fusesoc-776_interface/olofk__fusesoc-776_interface__JBdA6xQ
+reward:         0
+provider_error: 1
+plugin_loaded:  yes
+load_error:     no
+pace lines:     6
+engine:         rules | config /opt/trp2-router/plugin/engines.config.yaml | switch_test False
+pi retry:       {"settings_file": "/root/.pi/agent/settings.json", "found": true, "max_retries": 5, "base_delay_ms": null, "provider_max_retries": 2}
+pi cwd:         /testbed
+quota start:    missing | openrouter_free start 0 (reported None), 0 request(s), 0 left | guard below 25
+                  problem: ROUTER_QUOTA_REMAINING is not set; every daily_quota group starts at 0 (no step down into it)
+quota end:      missing | openrouter_free start 0 (reported None), 0 request(s), 0 left | guard below 25
+                  problem: ROUTER_QUOTA_REMAINING is not set; every daily_quota group starts at 0 (no step down into it)
+filled copy:    /Users/nolawi/TRP2/WEEK 1/trp2-w1-routed-harness/runs/A/20261211T203017Z__A__olofk__fusesoc-776_interface/olofk__fusesoc-776_interface__JBdA6xQ/agent/router/trace.filled.jsonl: 26 line(s), reward 0
+job dir: runs/A/20261211T203017Z__A__olofk__fusesoc-776_interface
+
+=== [5/5] A sigma67__ytmusicapi-909_interface, 2026-12-11T20:34:27Z
+config A | task swe-rebench/sigma67__ytmusicapi-909_interface | model google/gemini-3.5-flash-lite | ROUTER_OFF=1 | engine rules | switch test 0 | pi 1.8.0 | daytona, storage 10240 MB
+ROUTER_QUOTA_REMAINING: not passed (the plugin treats it as 0: no step down into Lightning)
+job: runs/A/20261211T203427Z__A__sigma67__ytmusicapi-909_interface
+
+routed_pi: Pi starts in /testbed
+  1/1 Mean: 0.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:03:07 0:00:00
+swe-rebench/swe-rebench-leaderboard • pi • google/gemini-3.5-flash-lite
+┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓
+┃ Trials ┃ Exceptions ┃  Mean ┃
+┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩
+│      1 │          0 │ 0.000 │
+└────────┴────────────┴───────┘
+
+┏━━━━━━━━┳━━━━━━━┓
+┃ Reward ┃ Count ┃
+┡━━━━━━━━╇━━━━━━━┩
+│ 0.0    │     1 │
+└────────┴───────┘
+
+Job Info
+Total runtime: 3m 7s
+Results written to 
+runs/A/20261211T203427Z__A__sigma67__ytmusicapi-909_interface/result.json
+Inspect results by running `harbor view runs/A`
+Share results by running `harbor upload 
+runs/A/20261211T203427Z__A__sigma67__ytmusicapi-909_interface`
+
+
+== A / sigma67__ytmusicapi-909_interface (harbor exit 0) ==
+trial:          runs/A/20261211T203427Z__A__sigma67__ytmusicapi-909_interface/sigma67__ytmusicapi-909_interfac__BT5ooQK
+reward:         0
+provider_error: 1
+plugin_loaded:  yes
+load_error:     no
+pace lines:     14
+engine:         rules | config /opt/trp2-router/plugin/engines.config.yaml | switch_test False
+pi retry:       {"settings_file": "/root/.pi/agent/settings.json", "found": true, "max_retries": 5, "base_delay_ms": null, "provider_max_retries": 2}
+pi cwd:         /testbed
+quota start:    missing | openrouter_free start 0 (reported None), 0 request(s), 0 left | guard below 25
+                  problem: ROUTER_QUOTA_REMAINING is not set; every daily_quota group starts at 0 (no step down into it)
+quota end:      missing | openrouter_free start 0 (reported None), 0 request(s), 0 left | guard below 25
+                  problem: ROUTER_QUOTA_REMAINING is not set; every daily_quota group starts at 0 (no step down into it)
+filled copy:    /Users/nolawi/TRP2/WEEK 1/trp2-w1-routed-harness/runs/A/20261211T203427Z__A__sigma67__ytmusicapi-909_interface/sigma67__ytmusicapi-909_interfac__BT5ooQK/agent/router/trace.filled.jsonl: 34 line(s), reward 0
+job dir: runs/A/20261211T203427Z__A__sigma67__ytmusicapi-909_interface
+
+
+== run-all summary: A, 5 task(s), finished 2026-12-11T20:38:01Z
+task                                   exit  reward       provider_errors  plugin_loaded            trial
+nesquena__hermes-webui-330_interface   0     0            1                yes, cwd /testbed        runs/A/20261211T201355Z__A__nesquena__hermes-webui-330_interface/nesquena__hermes-webui-330_inter__Zkq4EvW
+pyinfra-dev__pyinfra-1679_interface    0     1            1                yes, cwd /testbed        runs/A/20261211T201714Z__A__pyinfra-dev__pyinfra-1679_interface/pyinfra-dev__pyinfra-1679_interf__UJKqZMC
+copier-org__copier-2646                0     0            1                yes, cwd /testbed        runs/A/20261211T202152Z__A__copier-org__copier-2646/copier-org__copier-2646__qwLmHmu
+olofk__fusesoc-776_interface           0     0            1                yes, cwd /testbed        runs/A/20261211T203017Z__A__olofk__fusesoc-776_interface/olofk__fusesoc-776_interface__JBdA6xQ
+sigma67__ytmusicapi-909_interface      0     0            1                yes, cwd /testbed        runs/A/20261211T203427Z__A__sigma67__ytmusicapi-909_interface/sigma67__ytmusicapi-909_interfac__BT5ooQK
+log: runs/A/run-all__20261211T201355Z.log

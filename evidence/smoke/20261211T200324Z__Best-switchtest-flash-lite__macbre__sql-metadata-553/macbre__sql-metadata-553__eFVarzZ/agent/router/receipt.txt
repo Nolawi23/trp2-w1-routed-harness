@@ -1,0 +1,8 @@
+Task macbre__sql-metadata-553: engine rules, routing on, policy v5
+Calls: 23 (1 failed attempt(s), 0 switch(es))
+Model mix:
+  google/gemini-3.5-flash-lite (tier 2): 23 call(s), 100.0%, $0.0504
+Cost at policy prices: $0.0504 (Pi reported $0.0504)
+Cache hit rate: 67.0% (cacheRead / prompt tokens = 196559 / 293183)
+Pinned to google/gemini-3.5-flash-lite (estimate): $0.0504, routing saved $0.0000
+  method: each call's reported tokens (input, cacheRead, cacheWrite, output) priced at this model's policy prices; a real pinned run would make different calls, so this is not a measurement

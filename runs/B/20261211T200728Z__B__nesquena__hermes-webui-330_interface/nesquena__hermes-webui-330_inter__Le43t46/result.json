@@ -1,0 +1,148 @@
+{
+    "schema_version": 1,
+    "id": "51d39f1c-ee6b-4734-8c38-e2aa61d6771a",
+    "task_name": "swe-rebench/nesquena__hermes-webui-330_interface",
+    "trial_name": "nesquena__hermes-webui-330_inter__Le43t46",
+    "trial_uri": "file:///Users/nolawi/TRP2/WEEK%201/trp2-w1-routed-harness/runs/B/20261211T200728Z__B__nesquena__hermes-webui-330_interface/nesquena__hermes-webui-330_inter__Le43t46",
+    "task_id": {
+        "org": "swe-rebench",
+        "name": "nesquena__hermes-webui-330_interface",
+        "ref": "sha256:32fa6f55229e4a29a0ce24d823a9f7b21340d731031334428d730be44b668444"
+    },
+    "source": "swe-rebench/swe-rebench-leaderboard",
+    "task_checksum": "dcfc40e1088b04ac60781a040226322d983ce08a1877172c9a1f602b512998c5",
+    "config": {
+        "schema_version": 1,
+        "task": {
+            "path": null,
+            "git_url": null,
+            "git_commit_id": null,
+            "name": "swe-rebench/nesquena__hermes-webui-330_interface",
+            "ref": "sha256:32fa6f55229e4a29a0ce24d823a9f7b21340d731031334428d730be44b668444",
+            "overwrite": false,
+            "download_dir": null,
+            "source": "swe-rebench/swe-rebench-leaderboard"
+        },
+        "trial_name": "nesquena__hermes-webui-330_inter__Le43t46",
+        "trials_dir": "runs/B/20261211T200728Z__B__nesquena__hermes-webui-330_interface",
+        "install_only": false,
+        "timeout_multiplier": 1.0,
+        "agent_timeout_multiplier": null,
+        "verifier_timeout_multiplier": null,
+        "agent_setup_timeout_multiplier": null,
+        "environment_build_timeout_multiplier": null,
+        "agent": {
+            "name": "harbor_agents.routed_pi:RoutedPi",
+            "import_path": null,
+            "model_name": "openrouter/nvidia/nemotron-3.5-lightning:free",
+            "base_url": null,
+            "model_api_key_name": null,
+            "model_api_format": null,
+            "skip_model_parsing": true,
+            "n_concurrent": null,
+            "concurrency_group": null,
+            "skills": [],
+            "override_timeout_sec": null,
+            "override_setup_timeout_sec": null,
+            "max_timeout_sec": null,
+            "resume_trajectory": false,
+            "load_trajectory": null,
+            "extra_allowed_hosts": [],
+            "kwargs": {
+                "version": "1.8.0"
+            },
+            "env": {
+                "ROUTER_TASK_ID": "nesquena__hermes-webui-330_interface",
+                "ROUTER_POLICY": "/opt/trp2-router/policy/policy.yaml",
+                "ROUTER_ENGINE": "rules",
+                "ROUTER_TRACE_DIR": "/logs/agent/router",
+                "ROUTER_OFF": "1",
+                "ROUTER_QUOTA_REMAINING": "{\"openrouter_free\":47}",
+                "OPENROUTER_API_KEY": "${OPENROUTER_API_KEY}"
+            },
+            "mcp_servers": []
+        },
+        "user_agent": null,
+        "environment": {
+            "type": "daytona",
+            "import_path": null,
+            "force_build": false,
+            "delete": true,
+            "stream": false,
+            "record": false,
+            "cpu_enforcement_policy": "auto",
+            "memory_enforcement_policy": "auto",
+            "override_cpus": null,
+            "override_memory_mb": null,
+            "override_storage_mb": 10240,
+            "override_gpus": null,
+            "override_tpu": null,
+            "mounts": null,
+            "extra_docker_compose": [],
+            "kwargs": {},
+            "extra_allowed_hosts": []
+        },
+        "verifier": {
+            "override_timeout_sec": null,
+            "max_timeout_sec": null,
+            "disable": false
+        },
+        "override_error_policy": {},
+        "artifacts": [],
+        "extra_instruction_paths": [],
+        "extra_instructions": [],
+        "job_id": "94db28c2-adf6-4b27-a864-706a17972654",
+        "source_trial": null
+    },
+    "agent_info": {
+        "name": "pi",
+        "version": "1.8.0",
+        "model_info": {
+            "name": "openrouter/nvidia/nemotron-3.5-lightning:free",
+            "provider": "harbor-skip-parsing"
+        }
+    },
+    "agent_result": {
+        "n_input_tokens": 1917606,
+        "n_cache_tokens": 1818432,
+        "n_output_tokens": 15706,
+        "cost_usd": null,
+        "model_usage": {
+            "openrouter/nvidia/nemotron-3.5-lightning:free": {
+                "n_input_tokens": 1917606,
+                "n_cache_tokens": 1818432,
+                "n_output_tokens": 15706,
+                "cost_usd": null
+            }
+        },
+        "rollout_details": null,
+        "metadata": null
+    },
+    "verifier_result": {
+        "rewards": {
+            "reward": 0.0
+        }
+    },
+    "verifier_environment_mode": "shared",
+    "exception_info": null,
+    "started_at": "2026-12-11T20:07:38.031351Z",
+    "finished_at": "2026-12-11T20:13:37.851662Z",
+    "environment_setup": {
+        "started_at": "2026-12-11T20:07:38.127376Z",
+        "finished_at": "2026-12-11T20:08:27.409534Z"
+    },
+    "agent_setup": {
+        "started_at": "2026-12-11T20:08:27.410618Z",
+        "finished_at": "2026-12-11T20:09:01.764519Z"
+    },
+    "agent_execution": {
+        "started_at": "2026-12-11T20:09:01.768412Z",
+        "finished_at": "2026-12-11T20:13:16.599575Z"
+    },
+    "verifier": {
+        "started_at": "2026-12-11T20:13:28.867389Z",
+        "finished_at": "2026-12-11T20:13:37.619249Z"
+    },
+    "step_results": null,
+    "reward_valid": true
+}

@@ -1,0 +1,202 @@
+run-all B: 4 task(s), started 2026-12-12T08:30:07Z, log runs/B/run-all__20261212T083007Z.log
+tasks: pyinfra-dev__pyinfra-1679_interface copier-org__copier-2646 olofk__fusesoc-776_interface sigma67__ytmusicapi-909_interface
+stop when OpenRouter has fewer than 0 free-model requests left (RUN_MIN_FREE_REQUESTS)
+
+=== [1/4] B pyinfra-dev__pyinfra-1679_interface, 2026-12-12T08:30:07Z
+openrouter free-model requests today (UTC): used 26, limit 50, remaining 24
+  (GET https://openrouter.ai/api/v1/key, data.free_model_daily_requests; fields per https://openrouter.ai/docs/api/api-reference/api-keys/get-current-key)
+config B | task swe-rebench/pyinfra-dev__pyinfra-1679_interface | model openrouter/nvidia/nemotron-3.5-lightning:free | ROUTER_OFF=1 | engine rules | switch test 0 | pi 1.8.0 | daytona, storage 10240 MB
+ROUTER_QUOTA_REMAINING: {"openrouter_free":24}
+job: runs/B/20261212T083007Z__B__pyinfra-dev__pyinfra-1679_interface
+
+routed_pi: Pi starts in /testbed
+  1/1 Mean: 0.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:04:13 0:00:00
+swe-rebench/swe-rebench-leaderboard • pi • 
+openrouter/nvidia/nemotron-3.5-lightning:free
+┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓
+┃ Trials ┃ Exceptions ┃  Mean ┃
+┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩
+│      1 │          0 │ 0.000 │
+└────────┴────────────┴───────┘
+
+┏━━━━━━━━┳━━━━━━━┓
+┃ Reward ┃ Count ┃
+┡━━━━━━━━╇━━━━━━━┩
+│ 0.0    │     1 │
+└────────┴───────┘
+
+Job Info
+Total runtime: 4m 13s
+Results written to 
+runs/B/20261212T083007Z__B__pyinfra-dev__pyinfra-1679_interface/result.json
+Inspect results by running `harbor view runs/B`
+Share results by running `harbor upload 
+runs/B/20261212T083007Z__B__pyinfra-dev__pyinfra-1679_interface`
+
+
+== B / pyinfra-dev__pyinfra-1679_interface (harbor exit 0) ==
+trial:          runs/B/20261212T083007Z__B__pyinfra-dev__pyinfra-1679_interface/pyinfra-dev__pyinfra-1679_interf__yHTGhiT
+reward:         0
+provider_error: 6
+plugin_loaded:  yes
+load_error:     no
+pace lines:     19
+engine:         rules | config /opt/trp2-router/plugin/engines.config.yaml | switch_test False
+pi retry:       {"settings_file": "/root/.pi/agent/settings.json", "found": true, "max_retries": 5, "base_delay_ms": null, "provider_max_retries": 2}
+pi cwd:         /testbed
+quota start:    env | openrouter_free start 24 (reported 24), 0 request(s), 24 left | guard below 25
+quota end:      env | openrouter_free start 24 (reported 24), 46 request(s), 0 left | guard below 25
+filled copy:    /Users/nolawi/TRP2/WEEK 1/trp2-w1-routed-harness/runs/B/20261212T083007Z__B__pyinfra-dev__pyinfra-1679_interface/pyinfra-dev__pyinfra-1679_interf__yHTGhiT/agent/router/trace.filled.jsonl: 58 line(s), reward 0
+job dir: runs/B/20261212T083007Z__B__pyinfra-dev__pyinfra-1679_interface
+
+=== [2/4] B copier-org__copier-2646, 2026-12-12T08:34:45Z
+openrouter free-model requests today (UTC): used 54, limit 50, remaining 0
+  (GET https://openrouter.ai/api/v1/key, data.free_model_daily_requests; fields per https://openrouter.ai/docs/api/api-reference/api-keys/get-current-key)
+config B | task swe-rebench/copier-org__copier-2646 | model openrouter/nvidia/nemotron-3.5-lightning:free | ROUTER_OFF=1 | engine rules | switch test 0 | pi 1.8.0 | daytona, storage 10240 MB
+ROUTER_QUOTA_REMAINING: {"openrouter_free":0}
+job: runs/B/20261212T083446Z__B__copier-org__copier-2646
+
+routed_pi: Pi starts in /testbed
+  1/1 Mean: 0.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:02:43 0:00:00
+swe-rebench/swe-rebench-leaderboard • pi • 
+openrouter/nvidia/nemotron-3.5-lightning:free
+┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓
+┃ Trials ┃ Exceptions ┃  Mean ┃
+┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩
+│      1 │          0 │ 0.000 │
+└────────┴────────────┴───────┘
+
+┏━━━━━━━━┳━━━━━━━┓
+┃ Reward ┃ Count ┃
+┡━━━━━━━━╇━━━━━━━┩
+│ 0.0    │     1 │
+└────────┴───────┘
+
+Job Info
+Total runtime: 2m 43s
+Results written to 
+runs/B/20261212T083446Z__B__copier-org__copier-2646/result.json
+Inspect results by running `harbor view runs/B`
+Share results by running `harbor upload 
+runs/B/20261212T083446Z__B__copier-org__copier-2646`
+
+11:37:41 - LiteLLM:WARNING: get_model_cost_map.py:448 - LiteLLM: Failed to fetch remote model cost map from https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json: error fetching https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json: upstream request timed out: deadline has elapsed. Falling back to local backup.
+
+== B / copier-org__copier-2646 (harbor exit 0) ==
+trial:          runs/B/20261212T083446Z__B__copier-org__copier-2646/copier-org__copier-2646__W3sdqi6
+reward:         0
+provider_error: 6
+plugin_loaded:  yes
+load_error:     no
+pace lines:     1
+engine:         rules | config /opt/trp2-router/plugin/engines.config.yaml | switch_test False
+pi retry:       {"settings_file": "/root/.pi/agent/settings.json", "found": true, "max_retries": 5, "base_delay_ms": null, "provider_max_retries": 2}
+pi cwd:         /testbed
+quota start:    env | openrouter_free start 0 (reported 0), 0 request(s), 0 left | guard below 25
+quota end:      env | openrouter_free start 0 (reported 0), 18 request(s), 0 left | guard below 25
+filled copy:    /Users/nolawi/TRP2/WEEK 1/trp2-w1-routed-harness/runs/B/20261212T083446Z__B__copier-org__copier-2646/copier-org__copier-2646__W3sdqi6/agent/router/trace.filled.jsonl: 12 line(s), reward 0
+job dir: runs/B/20261212T083446Z__B__copier-org__copier-2646
+
+=== [3/4] B olofk__fusesoc-776_interface, 2026-12-12T08:37:46Z
+openrouter free-model requests today (UTC): used 54, limit 50, remaining 0
+  (GET https://openrouter.ai/api/v1/key, data.free_model_daily_requests; fields per https://openrouter.ai/docs/api/api-reference/api-keys/get-current-key)
+config B | task swe-rebench/olofk__fusesoc-776_interface | model openrouter/nvidia/nemotron-3.5-lightning:free | ROUTER_OFF=1 | engine rules | switch test 0 | pi 1.8.0 | daytona, storage 10240 MB
+ROUTER_QUOTA_REMAINING: {"openrouter_free":0}
+job: runs/B/20261212T083747Z__B__olofk__fusesoc-776_interface
+
+routed_pi: Pi starts in /testbed
+  1/1 Mean: 0.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:02:10 0:00:00
+swe-rebench/swe-rebench-leaderboard • pi • 
+openrouter/nvidia/nemotron-3.5-lightning:free
+┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓
+┃ Trials ┃ Exceptions ┃  Mean ┃
+┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩
+│      1 │          0 │ 0.000 │
+└────────┴────────────┴───────┘
+
+┏━━━━━━━━┳━━━━━━━┓
+┃ Reward ┃ Count ┃
+┡━━━━━━━━╇━━━━━━━┩
+│ 0.0    │     1 │
+└────────┴───────┘
+
+Job Info
+Total runtime: 2m 10s
+Results written to 
+runs/B/20261212T083747Z__B__olofk__fusesoc-776_interface/result.json
+Inspect results by running `harbor view runs/B`
+Share results by running `harbor upload 
+runs/B/20261212T083747Z__B__olofk__fusesoc-776_interface`
+
+11:40:27 - LiteLLM:WARNING: get_model_cost_map.py:448 - LiteLLM: Failed to fetch remote model cost map from https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json: error fetching https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json: upstream request timed out: deadline has elapsed. Falling back to local backup.
+
+== B / olofk__fusesoc-776_interface (harbor exit 0) ==
+trial:          runs/B/20261212T083747Z__B__olofk__fusesoc-776_interface/olofk__fusesoc-776_interface__UBXgmqz
+reward:         0
+provider_error: 6
+plugin_loaded:  yes
+load_error:     no
+pace lines:     0
+engine:         rules | config /opt/trp2-router/plugin/engines.config.yaml | switch_test False
+pi retry:       {"settings_file": "/root/.pi/agent/settings.json", "found": true, "max_retries": 5, "base_delay_ms": null, "provider_max_retries": 2}
+pi cwd:         /testbed
+quota start:    env | openrouter_free start 0 (reported 0), 0 request(s), 0 left | guard below 25
+quota end:      env | openrouter_free start 0 (reported 0), 18 request(s), 0 left | guard below 25
+filled copy:    /Users/nolawi/TRP2/WEEK 1/trp2-w1-routed-harness/runs/B/20261212T083747Z__B__olofk__fusesoc-776_interface/olofk__fusesoc-776_interface__UBXgmqz/agent/router/trace.filled.jsonl: 11 line(s), reward 0
+job dir: runs/B/20261212T083747Z__B__olofk__fusesoc-776_interface
+
+=== [4/4] B sigma67__ytmusicapi-909_interface, 2026-12-12T08:40:31Z
+openrouter free-model requests today (UTC): used 54, limit 50, remaining 0
+  (GET https://openrouter.ai/api/v1/key, data.free_model_daily_requests; fields per https://openrouter.ai/docs/api/api-reference/api-keys/get-current-key)
+config B | task swe-rebench/sigma67__ytmusicapi-909_interface | model openrouter/nvidia/nemotron-3.5-lightning:free | ROUTER_OFF=1 | engine rules | switch test 0 | pi 1.8.0 | daytona, storage 10240 MB
+ROUTER_QUOTA_REMAINING: {"openrouter_free":0}
+job: runs/B/20261212T084032Z__B__sigma67__ytmusicapi-909_interface
+
+routed_pi: Pi starts in /testbed
+  1/1 Mean: 0.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:02:02 0:00:00
+swe-rebench/swe-rebench-leaderboard • pi • 
+openrouter/nvidia/nemotron-3.5-lightning:free
+┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓
+┃ Trials ┃ Exceptions ┃  Mean ┃
+┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩
+│      1 │          0 │ 0.000 │
+└────────┴────────────┴───────┘
+
+┏━━━━━━━━┳━━━━━━━┓
+┃ Reward ┃ Count ┃
+┡━━━━━━━━╇━━━━━━━┩
+│ 0.0    │     1 │
+└────────┴───────┘
+
+Job Info
+Total runtime: 2m 2s
+Results written to 
+runs/B/20261212T084032Z__B__sigma67__ytmusicapi-909_interface/result.json
+Inspect results by running `harbor view runs/B`
+Share results by running `harbor upload 
+runs/B/20261212T084032Z__B__sigma67__ytmusicapi-909_interface`
+
+
+== B / sigma67__ytmusicapi-909_interface (harbor exit 0) ==
+trial:          runs/B/20261212T084032Z__B__sigma67__ytmusicapi-909_interface/sigma67__ytmusicapi-909_interfac__Trpyqvy
+reward:         0
+provider_error: 6
+plugin_loaded:  yes
+load_error:     no
+pace lines:     1
+engine:         rules | config /opt/trp2-router/plugin/engines.config.yaml | switch_test False
+pi retry:       {"settings_file": "/root/.pi/agent/settings.json", "found": true, "max_retries": 5, "base_delay_ms": null, "provider_max_retries": 2}
+pi cwd:         /testbed
+quota start:    env | openrouter_free start 0 (reported 0), 0 request(s), 0 left | guard below 25
+quota end:      env | openrouter_free start 0 (reported 0), 18 request(s), 0 left | guard below 25
+filled copy:    /Users/nolawi/TRP2/WEEK 1/trp2-w1-routed-harness/runs/B/20261212T084032Z__B__sigma67__ytmusicapi-909_interface/sigma67__ytmusicapi-909_interfac__Trpyqvy/agent/router/trace.filled.jsonl: 12 line(s), reward 0
+job dir: runs/B/20261212T084032Z__B__sigma67__ytmusicapi-909_interface
+
+
+== run-all summary: B, 4 task(s), finished 2026-12-12T08:42:55Z
+task                                   exit  reward       provider_errors  plugin_loaded            trial
+pyinfra-dev__pyinfra-1679_interface    0     0            6                yes, cwd /testbed        runs/B/20261212T083007Z__B__pyinfra-dev__pyinfra-1679_interface/pyinfra-dev__pyinfra-1679_interf__yHTGhiT
+copier-org__copier-2646                0     0            6                yes, cwd /testbed        runs/B/20261212T083446Z__B__copier-org__copier-2646/copier-org__copier-2646__W3sdqi6
+olofk__fusesoc-776_interface           0     0            6                yes, cwd /testbed        runs/B/20261212T083747Z__B__olofk__fusesoc-776_interface/olofk__fusesoc-776_interface__UBXgmqz
+sigma67__ytmusicapi-909_interface      0     0            6                yes, cwd /testbed        runs/B/20261212T084032Z__B__sigma67__ytmusicapi-909_interface/sigma67__ytmusicapi-909_interfac__Trpyqvy
+log: runs/B/run-all__20261212T083007Z.log

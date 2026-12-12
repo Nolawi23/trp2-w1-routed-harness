@@ -1,0 +1,66 @@
+run-all B: 5 task(s), started 2026-12-11T20:07:28Z, log runs/B/run-all__20261211T200728Z.log
+tasks: nesquena__hermes-webui-330_interface pyinfra-dev__pyinfra-1679_interface copier-org__copier-2646 olofk__fusesoc-776_interface sigma67__ytmusicapi-909_interface
+stop when OpenRouter has fewer than 10 free-model requests left (RUN_MIN_FREE_REQUESTS)
+
+=== [1/5] B nesquena__hermes-webui-330_interface, 2026-12-11T20:07:28Z
+openrouter free-model requests today (UTC): used 3, limit 50, remaining 47
+  (GET https://openrouter.ai/api/v1/key, data.free_model_daily_requests; fields per https://openrouter.ai/docs/api/api-reference/api-keys/get-current-key)
+config B | task swe-rebench/nesquena__hermes-webui-330_interface | model openrouter/nvidia/nemotron-3.5-lightning:free | ROUTER_OFF=1 | engine rules | switch test 0 | pi 1.8.0 | daytona, storage 10240 MB
+ROUTER_QUOTA_REMAINING: {"openrouter_free":47}
+job: runs/B/20261211T200728Z__B__nesquena__hermes-webui-330_interface
+
+routed_pi: Pi starts in /testbed
+  1/1 Mean: 0.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:05:59 0:00:00
+swe-rebench/swe-rebench-leaderboard • pi • 
+openrouter/nvidia/nemotron-3.5-lightning:free
+┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓
+┃ Trials ┃ Exceptions ┃  Mean ┃
+┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩
+│      1 │          0 │ 0.000 │
+└────────┴────────────┴───────┘
+
+┏━━━━━━━━┳━━━━━━━┓
+┃ Reward ┃ Count ┃
+┡━━━━━━━━╇━━━━━━━┩
+│ 0.0    │     1 │
+└────────┴───────┘
+
+Job Info
+Total runtime: 5m 59s
+Results written to 
+runs/B/20261211T200728Z__B__nesquena__hermes-webui-330_interface/result.json
+Inspect results by running `harbor view runs/B`
+Share results by running `harbor upload 
+runs/B/20261211T200728Z__B__nesquena__hermes-webui-330_interface`
+
+
+== B / nesquena__hermes-webui-330_interface (harbor exit 0) ==
+trial:          runs/B/20261211T200728Z__B__nesquena__hermes-webui-330_interface/nesquena__hermes-webui-330_inter__Le43t46
+reward:         0
+provider_error: 0
+plugin_loaded:  yes
+load_error:     no
+pace lines:     30
+engine:         rules | config /opt/trp2-router/plugin/engines.config.yaml | switch_test False
+pi retry:       {"settings_file": "/root/.pi/agent/settings.json", "found": true, "max_retries": 5, "base_delay_ms": null, "provider_max_retries": 2}
+pi cwd:         /testbed
+quota start:    env | openrouter_free start 47 (reported 47), 0 request(s), 47 left | guard below 25
+quota end:      env | openrouter_free start 47 (reported 47), 44 request(s), 3 left | guard below 25
+filled copy:    /Users/nolawi/TRP2/WEEK 1/trp2-w1-routed-harness/runs/B/20261211T200728Z__B__nesquena__hermes-webui-330_interface/nesquena__hermes-webui-330_inter__Le43t46/agent/router/trace.filled.jsonl: 79 line(s), reward 0
+job dir: runs/B/20261211T200728Z__B__nesquena__hermes-webui-330_interface
+
+=== [2/5] B pyinfra-dev__pyinfra-1679_interface, 2026-12-11T20:13:54Z
+openrouter free-model requests today (UTC): used 46, limit 50, remaining 4
+  (GET https://openrouter.ai/api/v1/key, data.free_model_daily_requests; fields per https://openrouter.ai/docs/api/api-reference/api-keys/get-current-key)
+not started: Only 4 OpenRouter free-model requests left today (fewer than 10; reset 00:00 UTC; failed attempts count too, openrouter.ai/pricing). Not a terminal, so not asking.
+STOP: pyinfra-dev__pyinfra-1679_interface not started: OpenRouter free-model requests below 10, or the count could not be read (run-config.sh exit 75; reason above). Tasks after it were not run.
+
+== run-all summary: B, 5 task(s), finished 2026-12-11T20:13:55Z
+task                                   exit  reward       provider_errors  plugin_loaded            trial
+nesquena__hermes-webui-330_interface   0     0            0                yes, cwd /testbed        runs/B/20261211T200728Z__B__nesquena__hermes-webui-330_interface/nesquena__hermes-webui-330_inter__Le43t46
+pyinfra-dev__pyinfra-1679_interface    75    not started  -                -                        quota
+copier-org__copier-2646                -     not run      -                -                        loop stopped
+olofk__fusesoc-776_interface           -     not run      -                -                        loop stopped
+sigma67__ytmusicapi-909_interface      -     not run      -                -                        loop stopped
+stopped: pyinfra-dev__pyinfra-1679_interface not started: OpenRouter free-model requests below 10, or the count could not be read (run-config.sh exit 75; reason above). Tasks after it were not run.
+log: runs/B/run-all__20261211T200728Z.log

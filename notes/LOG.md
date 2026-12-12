@@ -425,3 +425,112 @@ Run folders under `runs/` are gitignored. The Daytona smoke runs that count as e
   - POLICY.md now describes version 5. Every file:line was remapped from `dcd61b1` to `e839c03` by matching unchanged lines, and the four that changed were rewritten by hand. The new rule is 7 (quota guard), and "Don't switch without a good reason" is now 8. "Daily caps" and the version history were updated. The README row now says version 5.
 - **Kind:** observed (git); documented (policy file, source); author statement (threshold 10).
 - **Evidence:** `git show e839c03`; `policy/policy.yaml:18-26`, `:31`, `:60-62`, `:127-135`; `plugin/src/decide.ts:281-306`; `plugin/src/quota.ts`; POLICY.md.
+
+### 2026-12-11 23:03–23:38: Night run at `e839c03` (policy version 5): switch test, B on 1 task, A on all 5
+- **What:**
+  - `scripts/run-night.sh 10` ran three stages unattended at commit `e839c03`, policy version 5: the switch test (OpenRouter stop threshold 30), then B, then A (threshold 10 for B). One trial at a time: every run's `config.json` has `"n_concurrent_trials": 1`.
+  - **Switch test** (Best, `macbre__sql-metadata-553`, from Flash-Lite; 23:04:46–23:06:44): no switch. See the next entry.
+  - **B** (Lightning pinned): only `nesquena__hermes-webui-330_interface` ran (23:09:04–23:13:15). Pi completed after 44 successful calls, with no provider error. Reward 0 (`resolved: false`).
+    - OpenRouter's own count, read by the run script before and after: 3 used / 47 left before, 46 used / 4 left after, so **43 requests by OpenRouter**. The plugin counted **44** (`quota` end line: start 47, 44 requests, 3 left). The plugin over-counted by one, the safe direction; the cause is not determined.
+    - The other 4 B tasks were not started: 4 requests left, below the threshold of 10 (run-config exit 75). OpenRouter's free cap is 50 a day (`evidence/sources/openrouter-limits.md`).
+  - **A** (Flash-Lite pinned): all 5 tasks ran (23:14:38–23:37:15). Rewards: `pyinfra-dev__pyinfra-1679_interface` 1, the other four 0. Every run ended on a Google HTTP 429 (entry after next).
+  - No `compaction` line in any trace, and no `floor_unmet_abort` line. The largest prompt was 64,998 tokens (A, `sigma67__ytmusicapi-909_interface`).
+- **Kind:** observed.
+- **Evidence:**
+  - `evidence/night__20261211T200323Z/night.log` (stages, commit, thresholds, summaries); `1-switchtest.log`, `2-B.log` (lines 6, 9, 47-48, 53, 56), `3-A.log`
+  - `runs/B/20261211T200728Z__B__nesquena__hermes-webui-330_interface/nesquena__hermes-webui-330_inter__Le43t46/` (`agent/router/trace.jsonl` `quota` and `task_end` lines; `verifier/report.json`; `config.json`)
+  - `runs/A/<stamp>__A__<task>/<trial>/` for the five A tasks (`agent/router/trace.jsonl`, `verifier/reward.txt`, `result.json`)
+
+### 2026-12-11 23:04: Switch test from Flash-Lite: 24 decisions, all `step_down_blocked`; no switch; ended on a Google 429
+- **What:**
+  - The engine advised "down" (tier 1) at every one of the 24 decisions, as the switch-test schedule does. The policy refused every one with `step_down_blocked`: a step down needs 3 progress turns in a row with no failures, and `progress_turns_in_a_row` was never above 1. From call 3 on, failed commands and failing test runs in a row were also above 0.
+  - So the redesigned switch test (DESIGN.md §6) did not switch, and Lightning was never called: the quota guard's count stayed 47 → 47.
+  - The run ended at call 23 on a Google HTTP 429 for input tokens per minute (entry below). 23 successful calls on Flash-Lite; reward 0.
+  - The policy behaved as written. What the test was meant to show, a model answering after a switch, is still not observed (KNOWN_GAPS.md #26).
+- **Kind:** observed.
+- **Evidence:** `evidence/smoke/20261211T200324Z__Best-switchtest-flash-lite__macbre__sql-metadata-553/macbre__sql-metadata-553__eFVarzZ/agent/router/trace.jsonl` (lines 1-2 `plugin_loaded` and `quota`; 24 `decision` lines; line 46 `provider_error`; line 49 `task_end`); `evidence/night__20261211T200323Z/1-switchtest.log`.
+
+### 2026-12-11 23:06–23:37: Every Flash-Lite run ended on Google's input-tokens-per-minute 429
+- **What:**
+  - All five A runs, and the switch test, ended on HTTP 429 `RESOURCE_EXHAUSTED` with quotaId `GenerateContentInputTokensPerModelPerMinute-FreeTier`, metric `generate_content_free_tier_input_token_count`, `limit: 250000`, model `gemini-3.5-flash-lite`. This is a limit on input tokens per minute, not on requests.
+  - Successful calls before the 429: switch test 23; A: hermes-webui 19, pyinfra 21, copier 23, fusesoc 14, ytmusicapi 14.
+  - Google's message asked to retry in 16–44 s. Pi did not retry: each trace has one `provider_error` line (retry 0) and no other, and `agent/pi.txt` has no `auto_retry_start`. Pi's run then ended (`task_end`: `pi_status` error).
+  - The plugin's pacer spaces requests (12 a minute on Flash-Lite) but does not count tokens. Prompts on the held-out tasks grew to 43,084–64,998 tokens, against at most 21,702 on the 11 Dec smoke task, so twelve requests a minute could pass 250,000 input tokens.
+  - The prompt tokens of the calls that started in the 60 s before each 429 added up to 217,633–426,144 (Pi's `prompt_tokens`, cached tokens included). Without the cached tokens (`cacheRead`), the same windows hold only 28,312–80,018. **Inference:** Google counts cached tokens toward this limit, or Pi's cached-token figures are wrong (KNOWN_GAPS.md #14). Google's exact counting window isn't in our sources.
+  - The limit was already recorded: `notes/model-facts.md:41` lists 250K TPM for Flash-Lite (from an AI Studio screenshot, **not independently verifiable**). The pacing design used only the RPM column.
+  - **Consequence:** A's rewards are capped by this limit, not by the model alone. The A run on `pyinfra-dev__pyinfra-1679_interface` scored 1 because the edits made before the cutoff passed the tests.
+- **Kind:** observed (traces, Pi output); inference (cached tokens counted; why the limit was reached).
+- **Evidence:** each run's `agent/router/trace.jsonl` `provider_error` line: switch test line 46; A hermes-webui line 40, pyinfra line 37, copier line 41, fusesoc line 24, ytmusicapi line 32. `agent/pi.txt` (no `auto_retry_start`). `plugin/src/pacer.ts:18-22`. `notes/model-facts.md:41`. KNOWN_GAPS.md #31.
+
+### 2026-12-12 ~10:50: Decision: Best runs under the same conditions (policy version 5); the token-limit cutoff is disclosed
+- **What:**
+  - Best runs on the five held-out tasks at `e839c03`, policy version 5, unchanged, so that A, B and Best meet the same limits. Nothing is added for the token limit before or during these runs. The cutoff is disclosed in KNOWN_GAPS.md #31 and in RESULTS.md.
+  - Best started at 10:52 (`runs/Best/run-all__20261212T075236Z.log`). Next: B's other 4 tasks with `RUN_MIN_FREE_REQUESTS=0`. Most are expected to fail on OpenRouter's daily cap, and their run files are the evidence.
+  - Requirement 9 (does a model change take effect at the next call): the 21:51 smoke is the evidence (DESIGN.md §6).
+- **Kind:** decision (author, chat).
+- **Evidence:** `runs/Best/` (in progress); KNOWN_GAPS.md #31; DESIGN.md §6.
+
+### 2026-12-12 11:00: Tutor rulings from Slack (documented; source: Slack, Lead Tutor Abdulhamid)
+- #all-week-1, 12 Dec ~10:10 EAT: the original held-out runs stay in RESULTS.md as the result. A Best rerun after a fix is allowed only as a separate labelled row (e.g. "Best, after fix") that says what changed and why. Claims and MEMO rest on the original runs.
+- #all-week-1, 11 Dec: a per-task call cap is acceptable when free quotas can't fit full runs; runs that hit a quota are reported as "quota-limited" in RESULTS.md and KNOWN_GAPS.md.
+- #all-announcement, 11 Dec 18:04 EAT: commit only the plugin and the files around it; do not copy Pi's source code into the repo.
+- Our decision: the held-out runs' commit is tagged; RESULTS.md names that tag. The /route demo on the practice task is reported separately from the graded rows.
+- Held-out Best run: tagged `best-heldout-v5` (a lightweight tag on `3dc4979`, local only so far). **Corrected from the run log:** the run started at 10:52:36 EAT (`runs/Best/run-all__20261212T075236Z.log` line 1, `07:52:36Z`), when HEAD was still `e839c03`. `3dc4979` was committed at 10:59:02, after the start. `git diff --stat e839c03 3dc4979` lists only FAILURES.md, POLICY.md, README.md and notes/LOG.md, so the plugin, policy and agent code Best runs is the same at both commits. Evidence: `git status --short` at 11:02 showed no changes in plugin/, policy/ or harbor_agents/. It did show 2 modified files under interim/world/scenarios/, plus 2 untracked items (interim/world/scenarios/plugin-rollout-stuck-pending/ and scripts/smoke-daytona.sh), none of them part of the plugin.
+- **Kind:** documented (Slack; **not independently verifiable** in the repo: the posts are not saved here); decision (author); observed (run log, git).
+- Tag best-heldout-v5 moved to e839c03 (HEAD at Best start, 10:52:36 EAT). Evidence: run log start time + git log. Inference: identical plugin/policy/harbor_agents code at e839c03 and 3dc4979, per `git diff --stat`.
+
+### 2026-12-12 ~11:30: Night switch test and night logs copied to evidence/
+- **What:**
+  - `runs/smoke-switchtest/20261211T200324Z__Best-switchtest-flash-lite__macbre__sql-metadata-553/` was copied to `evidence/smoke/`, and `runs/night__20261211T200323Z/` to `evidence/night__20261211T200323Z/`, byte for byte (`cp -Rp`). `diff -r` against the originals printed nothing (exit 0) for both. Sizes: 1.0M and 52K.
+  - Key scan of the copies: no match for `AIza`, `sk-or-`, `Bearer`, `dtn_` or `_API_KEY=`. `api_key` matched only Harbor's field `"model_api_key_name": null` (the switch test's two `config.json` files and its `result.json`).
+  - Every citation of these runs in the docs now points to the `evidence/` copies.
+  - Nothing in `plugin/`, `policy/`, `harbor_agents/` or `scripts/` refers to POLICY.md (`grep -rn`, no match). The agent class uploads only `plugin/` and `policy/` (`harbor_agents/routed_pi.py:67-72`, `:153-154`), so the doc commit `3dc4979`, made during the Best run, changed nothing the run loads.
+- **Kind:** observed.
+- **Evidence:** `evidence/smoke/20261211T200324Z__Best-switchtest-flash-lite__macbre__sql-metadata-553/`; `evidence/night__20261211T200323Z/`.
+
+### 2026-12-12 11:21 EAT — Best held-out results (5 tasks, 1 trial each, tag best-heldout-v5)
+Sources: runs/Best/run-all__20261212T075236Z.log; each trial's agent/router/trace.filled.jsonl and Pi session.jsonl (line numbers below).
+Documented:
+- Rewards: pyinfra 1; hermes, copier, fusesoc, ytmusicapi 0. Same pass count as A (1/5, pyinfra).
+- One switch in 5 tasks: pyinfra call 20, step-down Flash-Lite → Lightning by rule latency_over_target (median of the last 5 calls 10,336 ms > 10,000 ms target); the engine itself advised staying on tier 2 (pyinfra trace :39). Calls 21–46 ran on Lightning (26 OpenRouter requests).
+- pyinfra on Lightning: the engine advised a step up at calls 25–34 and 40–46 (turns_without_progress >= 3; at call 40 also fail_test=1); gemini_signature_lock refused all 17 (trace :49, :72).
+- pyinfra, before the switch: Google 503 UNAVAILABLE ("high demand") at call 17, call 19 and a retry of call 19 (trace :32, :36, :37).
+- pyinfra edits: source fix to src/pyinfra/connectors/sshuserclient/client.py by Flash-Lite at call 19 (session :50); test-file edit to tests/test_connectors/test_sshuserclient.py by Lightning at call 21 (session :55).
+- After pyinfra, 24 OpenRouter requests were left (plugin count 26 = OpenRouter "used 26"). At copier call 17 the engine advised a step-down (3 progress turns in a row, no failures); quota_guard (min 25) refused it (copier trace :33). Tasks 3–5 ran on Flash-Lite only.
+- Endings: hermes (call 17), copier (22), fusesoc (16) and ytmusicapi (18) ended on a Google HTTP 429 "You exceeded your current quota". fusesoc also had a 503 at call 4. No floor fired.
+- A's pyinfra (20261211T201714Z): source edit at call 15, test edit at call 18, tests passing at calls 19–20, then a 429 at call 21; reward 1.
+Inferred (not proven):
+- The latency step-down was driven by Google's 503 overload at calls 17–19, not by task difficulty (check g).
+- Flash-Lite's source edit at call 19 most likely earned pyinfra's pass, assuming the grader applies its own test files (not checked). In A, Flash-Lite alone passed the same task.
+- Chain: latency step-down → the lock blocked every step up → 26 Lightning requests → quota_guard blocked later step-downs, so Best behaved like A on tasks 3–5.
+- Check f: All four 429s hit quotaId GenerateContentInputTokensPerModelPerMinute-FreeTier (metric generativelanguage.googleapis.com/generate_content_free_tier_input_token_count, limit 250000, model gemini-3.5-flash-lite; retryDelay 22s/12s/6s/29s), verified (runs/Best/20261212T075237Z__Best__nesquena__hermes-webui-330_interface/nesquena__hermes-webui-330_inter__699pi2s/agent/router/trace.filled.jsonl:36; runs/Best/20261212T080332Z__Best__copier-org__copier-2646/copier-org__copier-2646__PFzerwd/agent/router/trace.filled.jsonl:41; runs/Best/20261212T081220Z__Best__olofk__fusesoc-776_interface/olofk__fusesoc-776_interface__KdkhkeN/agent/router/trace.filled.jsonl:34; runs/Best/20261212T081522Z__Best__sigma67__ytmusicapi-909_interface/sigma67__ytmusicapi-909_interfac__MnuZ7Bf/agent/router/trace.filled.jsonl:37).
+- Check g: Best pyinfra call 20 recent_ms = [6472, 28791, 10336, 3641, 27898] (median 10336 ms > 10000 ms), from calls 15–19 (runs/Best/20261212T075600Z__Best__pyinfra-dev__pyinfra-1679_interface/pyinfra-dev__pyinfra-1679_interf__cntY7de/agent/router/trace.filled.jsonl:30, :31, :33, :34, :38, :39). The 503 failures/retries at call 17 (9974 ms, :32) and call 19 (3597 ms, :36; 3767 ms, :37) are NOT counted in recent_ms: onAssistantEnd returns on stopReason === "error" before latency.record() (plugin/src/router.ts:411-430) and before_provider_request resets attemptStart before each retry (plugin/src/router.ts:481), so only each call's winning attempt is recorded, verified.
+- Check h: Best pyinfra ended at final session line 103 (id=008658c5, assistant, openrouter/nvidia/nemotron-3.5-lightning:free) with stopReason="stop"; last finished call_index=45 (call 46 logged as call_state="not_sent"); task_end outcome pi_status="completed", calls=46, reward=1, verified (runs/Best/20261212T075600Z__Best__pyinfra-dev__pyinfra-1679_interface/pyinfra-dev__pyinfra-1679_interf__cntY7de/agent/pi/sessions/2026-12-12T07-57-22-199Z_01a26941-af96-7546-9bf7-94626c271b3d.jsonl:103; runs/Best/20261212T075600Z__Best__pyinfra-dev__pyinfra-1679_interface/pyinfra-dev__pyinfra-1679_interf__cntY7de/agent/router/trace.filled.jsonl:80, :82-83).
+
+### 2026-12-12 11:52 EAT — Correction to the 11:21 Best entry (checks f, g, h)
+- Refuted: the inference "the latency step-down was driven by Google's 503 overload". The failed 503 attempts at calls 17 and 19 were not counted in the latency window (router.ts:411-430, :481; pyinfra trace :32-39). The median 10,336 ms came from the successful attempts of calls 15–19 (6,472 / 28,791 / 10,336 / 3,641 / 27,898 ms), two of them about 28 s. It was 3.4% over the 10,000 ms target.
+- Still unproven: why calls 16 and 19 took about 28 s (Google's high-demand period, prompt size, or something else).
+- Check f: all four Best 429s are GenerateContentInputTokensPerModelPerMinute-FreeTier (limit 250,000).
+- Check h: Best pyinfra ended normally (stopReason "stop", pi_status "completed", last finished call 45, on Lightning). "All 1567 tests pass" is the model's own claim in session.jsonl:103; the grader gave reward 1.
+
+### 2026-12-12 11:43 EAT — B, remaining 4 held-out tasks (RUN_MIN_FREE_REQUESTS=0)
+Source: runs/B/run-all__20261212T083007Z.log.
+Documented:
+- pyinfra, copier, fusesoc, ytmusicapi: all reward 0, 6 provider errors each.
+- pyinfra started with 24 OpenRouter free requests left; the plugin counted 46 requests; OpenRouter's "used" went 26 → 54 (limit 50).
+- copier, fusesoc, ytmusicapi started with 0 left (OpenRouter used 54/50); the plugin counted 18 requests each; pace lines 1/0/1. Reported as quota-limited.
+- B on the held-out set: 0/5. Only nesquena (night run, 44 calls) and pyinfra got real attempts.
+- During copier and fusesoc, Harbor printed a LiteLLM warning: fetching the cost map from GitHub timed out, and the local backup was used.
+Inferred (not proven):
+- The plugin counts every attempt including Pi's retries (6 errors × 3 attempts = 18), while OpenRouter stopped counting at 54. The over-count is in the safe direction (check k).
+- The LiteLLM warning doesn't affect our costs, since results.py computes cost from Pi's session files.
+- Check i: pyinfra had 28 successful calls (call 0–27) and 6 HTTP 429 errors at call 28 retry 0–5 (`429: {"message":"Rate limit exceeded: free-models-per-day. Add 10 credits to unlock 1000 free model `), ending pi_status="error" / stopReason="error" (runs/B/20261212T083007Z__B__pyinfra-dev__pyinfra-1679_interface/pyinfra-dev__pyinfra-1679_interf__yHTGhiT/agent/router/trace.filled.jsonl:48,:50,:52-56,:58; session.jsonl:72); copier, fusesoc, and ytmusicapi each had 0 successful calls and 6 identical HTTP 429 errors at call 0 retry 0–5, ending pi_status="error" / stopReason="error" (copier trace.filled.jsonl:4,:6-10,:12, session.jsonl:16; fusesoc trace.filled.jsonl:4-9,:11, session.jsonl:16; ytmusicapi trace.filled.jsonl:4,:6-10,:12, session.jsonl:16), verified.
+- Check j: Yes — B pyinfra attempted tool `edit` on src/pyinfra/connectors/sshuserclient/client.py at call 10 (failed validation, session.jsonl:26-27, trace.filled.jsonl:20) and then edited src/pyinfra/connectors/sshuserclient/client.py via `bash` (`python3 << 'EOF'`, "File updated successfully") at call 13 (session.jsonl:32-33, trace.filled.jsonl:25). Last successful call before the first quota error (call 28 retry 0, trace.filled.jsonl:50) was call 27 (session.jsonl:60, trace.filled.jsonl:48), verified.
+- Check k: Plugin counted every Pi attempt (including `max_retries=5`, so 6 Pi attempts per failing call) in `before_provider_request` (`plugin/src/router.ts:484`) PLUS every SDK/provider-level retry (`provider_max_retries=2`, so +2 responses per failing attempt) in `after_provider_response` (`plugin/src/router.ts:488-490`): 6 failing Pi attempts × 3 HTTP requests = 18 for copier/fusesoc/ytmusicapi (trace.filled.jsonl:1,:11/:10/:11), and 28 successful calls + 18 = 46 for pyinfra (trace.filled.jsonl:1,:57). `pace` lines ran in `before_provider_request` (`router.ts:480`) including retry 1 (pyinfra :49,:51; copier :5; ytmusicapi :5; fusesoc 0), skipping retry >= 2 where Pi's backoff exceeded spacing_ms, verified.
+
+### 2026-12-12 12:00 EAT — OpenRouter counting and Pi retry behaviour (checks i, k)
+- Observed: OpenRouter "used" rose 26 → 54 during B pyinfra (exactly its 28 successful calls), then stayed at 54 through 54 rejected attempts (copier, fusesoc, ytmusicapi, 18 each). So the daily-limit 429s were not added to "used".
+- Observed: OpenRouter served 28 requests when 24 remained (used 54 of 50). Inference: the limit is enforced with a lag.
+- Verified: Pi retried OpenRouter's 429 "free-models-per-day" up to 5 times per call (retry 0–5), unlike Google's quota 429s, which it did not retry (earlier finding).
+- Verified: the plugin's request count includes Pi's retries and the SDK's provider retries (router.ts:479-491), so quota_guard over-counts on errors (the safe direction).
+- Key scan before push: 0 real-format keys in runs/ and evidence/; all 120 sk-or- matches are the placeholder "sk-or-test".

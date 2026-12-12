@@ -5,7 +5,10 @@
 *.pem
 
 # raw job output (Harbor jobs dirs)
-runs/
+runs/*
+!runs/A/
+!runs/B/
+!runs/Best/
 jobs/
 
 # local read-only Harbor install used to read source on the Mac

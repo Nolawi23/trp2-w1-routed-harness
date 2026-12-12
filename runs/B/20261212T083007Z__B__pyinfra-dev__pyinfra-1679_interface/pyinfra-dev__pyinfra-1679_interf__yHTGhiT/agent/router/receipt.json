@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "task_id": "pyinfra-dev__pyinfra-1679_interface",
+  "engine": "rules",
+  "routing": "off",
+  "policy_version": 5,
+  "calls": 28,
+  "failed_attempts": 6,
+  "switches": 0,
+  "model_mix": [
+    {
+      "model": "openrouter/nvidia/nemotron-3.5-lightning:free",
+      "tier": 1,
+      "calls": 28,
+      "share": 1,
+      "prompt_tokens": 471586,
+      "cache_read_tokens": 405504,
+      "output_tokens": 8225,
+      "cost_usd": 0.0045020699999999995
+    }
+  ],
+  "cost_usd": {
+    "at_policy_prices": 0.0045020699999999995,
+    "unpriced_calls": 0,
+    "reported_by_pi": 0
+  },
+  "cache": {
+    "cache_read_tokens": 405504,
+    "prompt_tokens": 471586,
+    "hit_rate": 0.8598728545800766
+  },
+  "pinned_a": {
+    "label": "estimate",
+    "model": "google/gemini-3.5-flash-lite",
+    "cost_usd": 0.05255221999999999,
+    "method": "each call's reported tokens (input, cacheRead, cacheWrite, output) priced at this model's policy prices; a real pinned run would make different calls, so this is not a measurement",
+    "difference_usd": 0.04805014999999999
+  }
+}

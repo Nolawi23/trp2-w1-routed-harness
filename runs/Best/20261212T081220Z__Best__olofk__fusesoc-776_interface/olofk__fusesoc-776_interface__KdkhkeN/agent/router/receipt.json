@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "task_id": "olofk__fusesoc-776_interface",
+  "engine": "rules",
+  "routing": "on",
+  "policy_version": 5,
+  "calls": 16,
+  "failed_attempts": 2,
+  "switches": 0,
+  "model_mix": [
+    {
+      "model": "google/gemini-3.5-flash-lite",
+      "tier": 2,
+      "calls": 16,
+      "share": 1,
+      "prompt_tokens": 349453,
+      "cache_read_tokens": 283911,
+      "output_tokens": 13872,
+      "cost_usd": 0.06285993
+    }
+  ],
+  "cost_usd": {
+    "at_policy_prices": 0.06285993,
+    "unpriced_calls": 0,
+    "reported_by_pi": 0.06285993
+  },
+  "cache": {
+    "cache_read_tokens": 283911,
+    "prompt_tokens": 349453,
+    "hit_rate": 0.8124440196535728
+  },
+  "pinned_a": {
+    "label": "estimate",
+    "model": "google/gemini-3.5-flash-lite",
+    "cost_usd": 0.06285993,
+    "method": "each call's reported tokens (input, cacheRead, cacheWrite, output) priced at this model's policy prices; a real pinned run would make different calls, so this is not a measurement",
+    "difference_usd": 0
+  }
+}

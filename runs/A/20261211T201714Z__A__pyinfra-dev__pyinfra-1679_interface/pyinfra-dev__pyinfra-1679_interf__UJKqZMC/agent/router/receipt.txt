@@ -1,0 +1,8 @@
+Task pyinfra-dev__pyinfra-1679_interface: engine rules, routing off, policy v5
+Calls: 21 (1 failed attempt(s), 0 switch(es))
+Model mix:
+  google/gemini-3.5-flash-lite (tier 2): 21 call(s), 100.0%, $0.1039
+Cost at policy prices: $0.1039 (Pi reported $0.1039)
+Cache hit rate: 82.1% (cacheRead / prompt tokens = 461301 / 561744)
+Pinned to google/gemini-3.5-flash-lite (estimate): $0.1039, routing saved $0.0000
+  method: each call's reported tokens (input, cacheRead, cacheWrite, output) priced at this model's policy prices; a real pinned run would make different calls, so this is not a measurement
