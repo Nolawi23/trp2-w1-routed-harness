@@ -1,4 +1,4 @@
-> **DRAFT** (11 Dec 2026). This explains `policy/policy.yaml` **version 5** (commit `e839c03`, 11 Dec 22:58 EAT; plugin 0.5.0) in plain words. Version 5 is frozen: every held-out run of A, B and Best uses it unchanged (`policy/policy.yaml:18-26`, `:31`). Each rule names the code that carries it out, as file:line at `e839c03`.
+> **FINAL** (12 Dec 2026). This explains `policy/policy.yaml` **version 5** (commit `e839c03`, 11 Dec 22:58 EAT; plugin 0.5.0) in plain words. Version 5 is frozen: every held-out run of A, B and Best uses it unchanged (`policy/policy.yaml:18-26`, `:31`). Each rule names the code that carries it out, as file:line at `e839c03`.
 
 # The routing policy, version 5
 

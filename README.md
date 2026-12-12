@@ -9,7 +9,7 @@
 ## Free-tier & sandbox limits
 
 - **Google Gemini 3.5 Flash-Lite (free tier):** 15 RPM (observed; paced to 12 RPM), **250K input tokens/min** (unpaced; ended 9 of 10 A/Best runs; Pi does not retry Google quota 429s), 500 requests/day (AI Studio, not independently verifiable).
-- **OpenRouter Nemotron 3.5 Lightning `:free`:** 20 RPM (paced to 16 RPM), **50 requests/day** (failed attempts count; B was quota-limited on 4/5 tasks).
+- **OpenRouter Nemotron 3.5 Lightning `:free`:** 20 RPM (paced to 16 RPM), **50 requests/day** (OpenRouter's FAQ says failed attempts count; our 429-rejected requests did not raise `used`, `CLAIMS.md` F9; B was quota-limited on 4/5 tasks).
 - **Daytona Tier 1:** 10 GiB per-sandbox storage cap (`--override-storage-mb 10240`), 10 GiB org RAM (trials run one at a time), network whitelist (`evidence/sources/daytona-whitelist.md`).
 
 ## Run commands
@@ -38,6 +38,9 @@ python3 eval/results.py -o RESULTS.md
 
 # Plugin unit tests (207 tests, Node >= 22.19)
 node --test "plugin/test/*.test.ts"
+
+# Plugin type-check (@types/node comes from npx, not plugin/package.json)
+npx -p typescript -p @types/node sh -c 'tsc -p plugin/tsconfig.json --typeRoots "$(dirname "$(command -v tsc)")/../@types"'
 ```
 
 ## Results & evidence

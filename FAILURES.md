@@ -66,6 +66,8 @@ Final scoring on 12 Dec 2026 after all held-out runs of A (5/5), B (5/5), and Be
 
 $$\text{Brier} = \frac{1}{4}\sum_{i=1}^{4} (P_i - y_i)^2 = \frac{(0.25 - 1)^2 + (0.10 - 0)^2 + (0.60 - 0)^2 + (0.10 - 0)^2}{4} = \frac{0.5625 + 0.0100 + 0.3600 + 0.0100}{4} = \frac{0.9425}{4} = \mathbf{0.235625}$$
 
+`PREDICTIONS.md:15` pre-registered an average over all 5 rows; with row B scored it would be `0.2065` (B=0) or `0.2865` (B=1).
+
 **Why each miss happened (1–2 lines):**
 - **Row C (P = 0.25, outcome = 1; largest penalty 0.5625):** Under-estimated the probability of a cross-provider runtime incompatibility; Pi's `thought_signature` requirement for Gemini 3+ wasn't checked in `pi-ai` source before running the first real Lightning → Flash-Lite switch.
 - **Extra — parallel runs exceed the rate limit (P = 0.60, outcome = 0; penalty 0.3600):** Serial execution (`n_concurrent_trials: 1`) prevented the predicted multi-trial RPM collision, yet single-trial runs still hit Google's 250K input-tokens-per-minute 429 because pacing used only the RPM limit even though `notes/model-facts.md:41` listed 250K TPM.

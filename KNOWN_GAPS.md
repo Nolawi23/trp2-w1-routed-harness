@@ -1,4 +1,4 @@
-> **DRAFT** (11 Dec 2026). Kept current as findings come in; the event behind each gap is in [notes/LOG.md](notes/LOG.md).
+> **FINAL** (12 Dec 2026). Kept current as findings come in; the event behind each gap is in [notes/LOG.md](notes/LOG.md).
 
 # Known gaps
 
@@ -14,7 +14,7 @@ Each gap names its evidence. Line numbers refer to the working tree on 11 Dec 20
      - `notes/registry-metadata/all_task_meta.json`
      - Harbor `cli/jobs.py:971-974` (option), `:1869-1870` (applied)
      - `evidence/smoke/*/*/config.json` (`"override_storage_mb": 10240`)
-     - `scripts/smoke-daytona.sh` (untracked)
+     - `scripts/smoke-daytona.sh`
 2. **The 9 Dec Codespace evidence is lost, and GitHub's compute is unavailable.**
    - The first Pi smoke (Google 404 on gemini-2.5-flash-lite) and the first oracle run (reward 1.0) were in the Codespace. Only the notes remain.
    - On 11 Dec the account was locked "due to a billing issue". Actions runs no longer start; this is observed in run 48777753556's annotation.
@@ -52,7 +52,7 @@ Each gap names its evidence. Line numbers refer to the working tree on 11 Dec 20
 8. **Flash-Lite's free tier is fragile.**
    - 503 "high demand" errors are retried at most 3 times, with 2, 4 and 8 s delays. A longer spike ends the run.
    - Pi's session retry does not retry a quota 429 at all (`pi-ai/dist/utils/retry.js:4-28`, `:261-267`).
-   - Since the evening of 11 Dec every config (A, B, Best) runs with `retry.maxRetries` 5 (session retry, for 503 bursts) and `retry.provider.maxRetries` 2 (per-request HTTP retry, 429 included), written to the agent user's `~/.pi/agent/settings.json` by `harbor_agents/routed_pi.py:68`, `:139-145`. The plugin records what Pi will read in `plugin_loaded.pi_retry` (`plugin/src/router.ts:108`, `:231`). TO VERIFY IN A REAL RUN: `pi_retry.found` true and `max_retries` 5.
+   - Since the evening of 11 Dec every config (A, B, Best) runs with `retry.maxRetries` 5 (session retry, for 503 bursts) and `retry.provider.maxRetries` 2 (per-request HTTP retry, 429 included), written to the agent user's `~/.pi/agent/settings.json` by `harbor_agents/routed_pi.py:68`, `:139-145`. The plugin records what Pi will read in `plugin_loaded.pi_retry` (`plugin/src/router.ts:108`, `:231`). Observed: every held-out trace line 1 shows `pi_retry.found` true and `max_retries` 5.
    - Provider-level retries happen inside one `before_provider_request`, so the pacer does not space them (backoff 0.5–8 s or the server's retry-after: `pi-ai/dist/utils/provider-retry.js:30-46`, `:77-99`; `api/openai-completions.js:136-141`). Two quick retries after a 429 can land inside the same minute.
    - On OpenRouter every retry is a request against the `:free` daily cap (#7).
    - The 15 RPM limit is observed: the 429 body says `limit: 15`.
@@ -177,7 +177,7 @@ Each gap names its evidence. Line numbers refer to the working tree on 11 Dec 20
 
 ## Observed in real runs
 
-26. **A successful model switch hasn't been observed in a real run yet.**
+26. **History carry-over across providers: Lightning→Flash-Lite fails (HTTP 400); Flash-Lite→Lightning observed working (Best `pyinfra`: 26 calls after the switch, the session kept working).**
     - In the first Harbor run with the plugin (11 Dec 21:51, Best switch test starting on Lightning), the switch to Flash-Lite was applied (`set_model: "ok"`, `call_index` 3). The call on Flash-Lite then failed (HTTP 400 provider error), and Pi stopped.
     - So nothing yet shows a switched-to model answering, or what a switch costs in cache and latency.
     - Cause (confirmed by the other session from Pi's source, 11 Dec): Gemini refused the history Lightning had written (#27). No transient error or missing key was involved.
@@ -188,7 +188,7 @@ Each gap names its evidence. Line numbers refer to the working tree on 11 Dec 20
       - Counted in FAILURES.md as PREDICTIONS.md row C, outcome 1.
     - The second switch test (night of 11 Dec, started on Flash-Lite, policy version 5) made no switch: all 24 decisions were `step_down_blocked`, because `progress_turns_in_a_row` never passed 1 (it needs 3). It then ended on Google's token-per-minute 429 (#31). Evidence: `evidence/smoke/20261211T200324Z__Best-switchtest-flash-lite__macbre__sql-metadata-553/macbre__sql-metadata-553__eFVarzZ/agent/router/trace.jsonl`.
     - What the 21:51 run does show (Requirement 9): after `set_model` returned "ok", the very next request went to Google, and Google answered it. So a model change takes effect at the next call (DESIGN.md §6). What is still missing is a successful answer from the new model.
-    - Until a switch succeeds in a real run, DESIGN.md §4 (history carried across a switch) stays TO VERIFY.
+    - Lightning→Flash-Lite fails (HTTP 400); Flash-Lite→Lightning observed working (Best `pyinfra`: 26 calls after the switch, the session kept working; `runs/Best/20261212T075600Z__Best__pyinfra-dev__pyinfra-1679_interface/pyinfra-dev__pyinfra-1679_interf__cntY7de/agent/router/trace.filled.jsonl:39,81,83`).
     - Evidence: `evidence/smoke/20261211T185149Z__Best-switchtest-lightning__macbre__sql-metadata-553/macbre__sql-metadata-553__KqNeYuw/agent/router/trace.jsonl` lines 7-9; `evidence/smoke/20261211T185149Z__Best-switchtest-lightning__macbre__sql-metadata-553/macbre__sql-metadata-553__KqNeYuw/agent/pi/sessions/*.jsonl`.
 
 ## Routing across providers
@@ -205,7 +205,7 @@ Each gap names its evidence. Line numbers refer to the working tree on 11 Dec 20
     - A step up across providers is only possible through a fresh-context sub-task, which the plugin doesn't have.
     - The lock counts tool calls from any other model, not only another provider's, because Pi drops signatures per model.
     - Untested in a real run: whether Lightning accepts Flash-Lite's history after a step down (the redesigned switch test checks this).
-28. **Pi started in `/root`, not in the task's repository at `/testbed`. Fixed before any held-out run: from `dcd61b1` the agent class starts Pi in `/testbed`, the same for A, B and Best.** The task's own scripts use `/testbed` (`solution/solve.sh:5-6` and `tests/test.sh:10-22` in Harbor's task cache for `macbre__sql-metadata-553`), and the task text names no path. In the switch-test smoke, Pi's session cwd was `/root`, and all three Lightning calls looked for the code there (`find /root …`, `ls -la /root/`, `ls -la /root/.pi/`). The 11 Dec Flash-Lite smoke also searched with `find / -name "package.json"`.
+28. **Pi started in `/root`, not in the task's repository at `/testbed`. Fixed before any held-out run: from `dcd61b1` the agent class starts Pi in `/testbed`, the same for A, B and Best.** The task's own scripts use `/testbed` (`solution/solve.sh:5-6` and `tests/test.sh:10-22` — Harbor local task cache, not in repo, for `macbre__sql-metadata-553`), and the task text names no path. In the switch-test smoke, Pi's session cwd was `/root`, and all three Lightning calls looked for the code there (`find /root …`, `ls -la /root/`, `ls -la /root/.pi/`). The 11 Dec Flash-Lite smoke also searched with `find / -name "package.json"`.
     - Why `/root` (Harbor 0.28.0 source): Harbor's Pi adapter runs Pi with no working directory (`harbor/agents/installed/pi.py:557-583`). Daytona then uses the task's `workdir`, else the sandbox's default (`harbor/environments/daytona/environment.py:2337`; the field: `harbor/models/task/config.py:479-483`). Daytona doesn't read the image's `WORKDIR`; the ACA environment does, from the task's own Dockerfile (`harbor/environments/definition.py:138-172`; `harbor/environments/aca_sandbox.py:424`, `:645`).
     - So the adapter ignores no task `workdir`: `macbre__sql-metadata-553` sets none (no `workdir` in its `task.toml`; its Dockerfile is only `FROM swerebench/…`). The five held-out tasks' `task.toml` files aren't in the local cache, so whether they set one is not checked. The agent class logs a warning if one does.
     - Decision (author, 11 Dec): start Pi in `/testbed` for all three configs, applied before any held-out run. `RoutedPi.run()` checks that `/testbed` exists and that the agent user can enter it. It then runs every agent command of the run there, Pi included; otherwise it leaves Harbor's default (`harbor_agents/routed_pi.py:166-194`). An explicit cwd overrides a task `workdir`. The plugin records the folder in `plugin_loaded.cwd` (`plugin/src/router.ts:239`), and the run summaries print it.

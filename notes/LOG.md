@@ -549,3 +549,6 @@ Inferred (not proven):
   - **Demo run observed** (`scripts/run-config.sh Best macbre__sql-metadata-553 --subtask-demo`, practice task, `n=1`): trace recorded `subtask` (`subtask_index: 1`, `demo: true`, line 4) and `task_end` (`total_cost_usd: 0.0575862...`, line 43); `reward.txt` = `0`. Not a graded row (`RESULTS.md:3`).
 - **Kind:** observed (207 unit tests with fake Pi and fake child; demo run in `evidence/smoke-subtask/`); documented (Pi and Harbor source, `plugin/PI-1.8.0-API.md` §6).
 - **Evidence:** `git show f0289d7`; `evidence/smoke-subtask/20261212T090731Z__Best-subtask-demo__macbre__sql-metadata-553/macbre__sql-metadata-553__FrsJKj4/agent/router/trace.jsonl` lines 4, 43 and `verifier/reward.txt`; files above.
+
+### 2026-12-12 13:55 EAT — Correction to 12:00 OpenRouter counting entry (line 532)
+- Corrected: the 54 rejected 429 requests across which OpenRouter `used` stayed at `54` were B `pyinfra`'s last call (18) + `copier` (18) + `fusesoc` (18); there is no OpenRouter `GET /api/v1/key` reading after `ytmusicapi` (`runs/B/run-all__20261212T083007Z.log:6,53,101,149`). This contrasts with OpenRouter's FAQ ("Failed attempts count toward that daily cap", `evidence/sources/openrouter-pricing-faq.md:6`).

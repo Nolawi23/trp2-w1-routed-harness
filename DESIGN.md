@@ -31,7 +31,7 @@ Two models from different makers, ≥ 3× apart on input and output at $0 spend;
 
 - **Per call:** call 0 decided at `turn_start`, later calls at `turn_end`; retries keep their decision (`plugin/src/router.ts:346-349`, `:364-369`). Context: next-prompt estimate (`last prompt + last output + new tool-result chars / 4`, `plugin/src/trace.ts:88`; KNOWN_GAPS.md #23), touched paths, spend, last 5 latencies, cache warmth.
 - **Pacing (all configs, including `ROUTER_OFF=1`):** `60 / floor(0.8 × rpm)` s in `before_provider_request` (`plugin/src/pacer.ts:8-22`): 5 s Flash-Lite (15 RPM, observed), 3.75 s Lightning (20 RPM, documented). Per-process, so trials run serially (KNOWN_GAPS.md #9, #18). Does not pace Google's 250K input TPM limit (KNOWN_GAPS.md #31).
-- **Sub-task level (plugin 0.6.0, built after held-out runs; merged later today):** `subtask` tool spawns a fresh-context child Pi from a written spec (`plugin/src/subtask.ts`). `decide()` picks the child's model in cold scope `subtask-<n>` with no tool calls, so `gemini_signature_lock` does not block Flash-Lite (`plugin/src/router.ts:672-695`). Child writes to `subtasks/<n>/` and counts toward parent's quota guard, ceiling, `task_end`, and `receipt.json` (`router.ts:502-511`, `:770-779`). TO VERIFY IN A REAL RUN (`--subtask-demo`; **disclosure:** explicitly asks the model once to call `subtask`, showing the mechanism works when called, not autonomous choice).
+- **Sub-task level (plugin 0.6.0, built after held-out runs):** `subtask` tool spawns a fresh-context child Pi from a written spec (`plugin/src/subtask.ts`). `decide()` picks the child's model in cold scope `subtask-<n>` with no tool calls, so `gemini_signature_lock` does not block Flash-Lite (`plugin/src/router.ts:672-695`). Child writes to `subtasks/<n>/` and counts toward parent's quota guard, ceiling, `task_end`, and `receipt.json` (`router.ts:502-511`, `:770-779`). TO VERIFY IN A REAL RUN (`--subtask-demo`; **disclosure:** explicitly asks the model once to call `subtask`, showing the mechanism works when called, not autonomous choice).
 - **`/route` and `/route off` (plugin 0.6.0, routing on, interactive):** `/route` prints `route.txt` (`router.ts:594-604`); `/route off` stops routing, writes `route_off`, and returns to the starting model—unless `gemini_signature_lock` forbids it (`set_model: "refused_by_lock"`), staying on the current model with an expected-HTTP-400 warning (`router.ts:607-635`; KNOWN_GAPS.md #11, #33).
 
 ## 3. Switch-cost model
@@ -41,7 +41,7 @@ Two models from different makers, ≥ 3× apart on input and output at $0 spend;
 
 ## 4. What each switch loses
 
-Cache (new model cold, `estimator.ts:158-159`), 5-call per-model latency window (`decide.ts:196-199`), and effort (`setModel` re-applies thinking level, `plugin/PI-1.8.0-API.md:42`; engine effort not applied, `trace.ts:105`; KNOWN_GAPS.md #10). History carry-over across providers: TO VERIFY (Lightning→Flash-Lite fails on thought signatures, §6).
+Cache (new model cold, `estimator.ts:158-159`), 5-call per-model latency window (`decide.ts:196-199`), and effort (`setModel` re-applies thinking, `plugin/PI-1.8.0-API.md:42`; engine effort unused, `trace.ts:105`; KNOWN_GAPS #10). History across providers: Lightning→Flash-Lite fails (HTTP 400); Flash-Lite→Lightning observed working (Best `pyinfra`: 26 calls after the switch, the session kept working; §6).
 
 ## 5. Compaction
 
